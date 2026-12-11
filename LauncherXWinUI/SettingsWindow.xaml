@@ -177,6 +177,20 @@
                         OnContent="Yes" />
                 </wct:SettingsCard>
 
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="Keep LauncherX on the taskbar when closing its window. To quit, use the notification area menu."
+                    Header="Minimise to taskbar on close">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE921;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <ToggleSwitch
+                        x:Name="MinimiseOnCloseToggleSwitch"
+                        AutomationProperties.Name="Minimise to taskbar on close"
+                        OffContent="No"
+                        OnContent="Yes" />
+                </wct:SettingsCard>
+
                 <!--  Minimise after item launch  -->
                 <wct:SettingsCard
                     Margin="0,5,0,0"

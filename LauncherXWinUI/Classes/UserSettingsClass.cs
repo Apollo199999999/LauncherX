@@ -29,6 +29,7 @@ namespace LauncherXWinUI.Classes
         public string activationShortcut { get; set; } = "Ctrl L";
         public bool runOnStartup { get; set; } = false;
         public bool minimiseOnItemLaunch { get; set; } = false;
+        public bool minimiseOnClose { get; set; } = false;
     }
 
     /// <summary>
@@ -111,6 +112,8 @@ namespace LauncherXWinUI.Classes
         /// Variable which stores whether to minimise LauncherX to the taskbar after an item is launched
         /// </summary>
         public static bool MinimiseOnItemLaunch = false;
+
+        public static bool MinimiseOnClose = false;
 
         // DIRECTORIES
         /// <summary>
@@ -309,7 +312,8 @@ namespace LauncherXWinUI.Classes
                 gridPosition = GridPosition,
                 activationShortcut = ActivationShortcut,
                 runOnStartup = RunOnStartup,
-                minimiseOnItemLaunch = MinimiseOnItemLaunch
+                minimiseOnItemLaunch = MinimiseOnItemLaunch,
+                minimiseOnClose = MinimiseOnClose
             };
 
             string settingsFilePath = Path.Combine(SettingsDir, "userSettings.json");
@@ -338,6 +342,7 @@ namespace LauncherXWinUI.Classes
                 ActivationShortcut = userSettingsJson.activationShortcut;
                 RunOnStartup = userSettingsJson.runOnStartup;
                 MinimiseOnItemLaunch = userSettingsJson.minimiseOnItemLaunch;
+                MinimiseOnClose = userSettingsJson.minimiseOnClose;
             }
         }
 

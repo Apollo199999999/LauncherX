@@ -49,6 +49,7 @@ namespace LauncherXWinUI
             KeyComboControl.KeyCombo = UserSettingsClass.ActivationShortcut;
             RunOnStartupToggleSwitch.IsOn = UserSettingsClass.RunOnStartup;
             MinimiseOnItemLaunchToggleSwitch.IsOn = UserSettingsClass.MinimiseOnItemLaunch;
+            MinimiseOnCloseToggleSwitch.IsOn = UserSettingsClass.MinimiseOnClose;
     
             // Create event handlers for the textbox and slider to update settings when their value is changed
             // We only create the event handlers here to prevent them from firing when the window loads
@@ -62,6 +63,7 @@ namespace LauncherXWinUI
             KeyComboControl.OnNewKeyboardShortcutRegistered += KeyComboControl_OnNewKeyboardShortcutRegistered;
             RunOnStartupToggleSwitch.Toggled += RunOnStartupToggleSwitch_Toggled;
             MinimiseOnItemLaunchToggleSwitch.Toggled += MinimiseOnItemLaunchToggleSwitch_Toggled;
+            MinimiseOnCloseToggleSwitch.Toggled += MinimiseOnCloseToggleSwitch_Toggled;
 
             // Make sure to unsubscribe from the event handlers after
             ScaleSlider.Unloaded += (s, e) => ScaleSlider.ValueChanged -= ScaleSlider_ValueChanged;
@@ -72,6 +74,7 @@ namespace LauncherXWinUI
             KeyComboControl.Unloaded += (s, e) => KeyComboControl.OnNewKeyboardShortcutRegistered -= KeyComboControl_OnNewKeyboardShortcutRegistered;
             RunOnStartupToggleSwitch.Unloaded += (s, e) => RunOnStartupToggleSwitch.Toggled -= RunOnStartupToggleSwitch_Toggled;
             MinimiseOnItemLaunchToggleSwitch.Unloaded += (s, e) => MinimiseOnItemLaunchToggleSwitch.Toggled -= MinimiseOnItemLaunchToggleSwitch_Toggled;
+            MinimiseOnCloseToggleSwitch.Unloaded += (s, e) => MinimiseOnCloseToggleSwitch.Toggled -= MinimiseOnCloseToggleSwitch_Toggled;
         }
 
         private void ScaleSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -129,6 +132,12 @@ namespace LauncherXWinUI
             UserSettingsClass.WriteSettingsFile();
         }
 
+
+        private void MinimiseOnCloseToggleSwitch_Toggled(object sender, RoutedEventArgs e)
+        {
+            UserSettingsClass.MinimiseOnClose = MinimiseOnCloseToggleSwitch.IsOn;
+            UserSettingsClass.WriteSettingsFile();
+        }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
