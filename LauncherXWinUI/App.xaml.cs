@@ -66,9 +66,10 @@ namespace LauncherXWinUI
                 return;
             }
 
-            // Try to just activate the window, if it fails, create a new instance
+            // Restore a minimised window when opening from the tray or activation shortcut.
             try
             {
+                MainWindow.RestoreIfMinimised();
                 MainWindow.Activate();
             }
             catch
@@ -136,6 +137,7 @@ namespace LauncherXWinUI
         {
             AppTrayIcon.Dispose();
             ActivationHotKeyHook.Dispose();
+            MainWindow?.CloseForExit();
             Application.Current.Exit();
         }
 

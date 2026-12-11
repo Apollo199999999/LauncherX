@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -31,9 +32,12 @@ namespace LauncherXWinUI
         /// </summary>
         public MultiFileSystemWatcher multiFileSystemWatcher = new MultiFileSystemWatcher();
 
+        private bool quitting;
+
         public MainWindow()
         {
             this.InitializeComponent();
+            AppWindow.Closing += MainWindow_Closing;
 
             // Create a new event handler for when the items in the ItemsGridView have changed (either new items added/removed or items are reset)
             ItemsGridView.Items.VectorChanged += ItemsGridViewItems_VectorChanged;
@@ -933,10 +937,49 @@ namespace LauncherXWinUI
             LoadingDialog.Visibility = Visibility.Collapsed;
         }
 
-        // For fullscreen mode - Exit LauncherX
+        private void MainWindow_Closing(object sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+        {
+            if (UserSettingsClass.MinimiseOnClose && !quitting)
+            {
+                args.Cancel = true;
+                MinimiseWindow();
+            }
+        }
+
+        // The fullscreen close button replaces the title bar's close button.
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
-            this.Close();
+            if (UserSettingsClass.MinimiseOnClose)
+                MinimiseWindow();
+            else
+                Close();
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr hwnd);
+
+        // WinUIEx's minimise and restore helpers require an overlapped presenter.
+        private void MinimiseWindow()
+        {
+            const int SW_MINIMIZE = 6;
+            ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(this), SW_MINIMIZE);
+        }
+
+        internal void RestoreIfMinimised()
+        {
+            const int SW_RESTORE = 9;
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            if (IsIconic(hwnd))
+                ShowWindow(hwnd, SW_RESTORE);
+        }
+
+        internal void CloseForExit()
+        {
+            quitting = true;
+            Close();
         }
 
         // When window resized
@@ -1048,6 +1091,9 @@ namespace LauncherXWinUI
         // The last event handler - save items when the window is closed
         private void WindowEx_Closed(object sender, WindowEventArgs args)
         {
+            if (App.MainWindow == this)
+                App.MainWindow = null;
+
             multiFileSystemWatcher.Dispose();
             UserSettingsClass.SaveLauncherXItems(ItemsGridView.Items);
         }
