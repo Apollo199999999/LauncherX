@@ -129,15 +129,7 @@ namespace LauncherXWinUI
                 AddAllDropdownButton.Visibility = Visibility.Collapsed;
             }
 
-            // Align the GridView (Update from GridPosition)
-            if (UserSettingsClass.GridPosition == "Left")
-            {
-                AlignGridViewLeft();
-            }
-            else if (UserSettingsClass.GridPosition == "Center")
-            {
-                AlignGridViewCenter();
-            }
+            ApplyGridAlignment();
 
             // Update the activation shortcut
             App.ActivationHotKeyHook.UnregisterHotKey();
@@ -175,31 +167,60 @@ namespace LauncherXWinUI
             }
         }
 
-        /// <summary>
-        /// Method that aligns the ItemsGridView to the left
-        /// </summary>
-        private void AlignGridViewLeft()
+        private ItemsWrapGrid itemsPanel;
+
+        private void ApplyGridAlignment()
         {
-            ItemsGridView.HorizontalAlignment = HorizontalAlignment.Stretch;
+            if (itemsPanel == null)
+                return;
 
-            // Fix the width of the ItemsGridView to take up the entire space available
-            ItemsGridView.Width = ControlsGrid.Width;
-
-            // Adjust scrollbar margins as well
-            ScrollViewerExtensions.SetVerticalScrollBarMargin(ItemsGridView, new Thickness(0, 0, 0, 0));
+            if (UserSettingsClass.GridPosition == "Center")
+            {
+                ItemsGridView.Padding = new Thickness(0);
+                itemsPanel.HorizontalAlignment = HorizontalAlignment.Left;
+                SizeCenteredColumns();
+            }
+            else
+            {
+                itemsPanel.ClearValue(FrameworkElement.HorizontalAlignmentProperty);
+                itemsPanel.ClearValue(ItemsWrapGrid.ItemWidthProperty);
+                itemsPanel.ClearValue(ItemsWrapGrid.MaximumRowsOrColumnsProperty);
+                ItemsGridView.ClearValue(Control.PaddingProperty);
+                ItemsGridView.Margin = new Thickness(20, 10, 20, 20);
+            }
         }
 
-        private void AlignGridViewCenter()
+        private void ItemsPanel_Loaded(object sender, RoutedEventArgs e)
         {
-            ItemsGridView.HorizontalAlignment = HorizontalAlignment.Center;
+            itemsPanel = (ItemsWrapGrid)sender;
+            ApplyGridAlignment();
+        }
 
-            // Fix the width of the ItemsGridView to perfectly match the row of GridViewTiles/GridViewTileGroups
-            // Since the ItemsGridView has HorizontalAlignment = Center, this will thus center the ItemsGridView
-            // +4 is because by default, a GridViewItem has a right margin of 4
-            ItemsGridView.Width = Math.Floor(ControlsGrid.Width / (105 * Math.Sqrt(UserSettingsClass.GridScale) + 4)) * ((105 * Math.Sqrt(UserSettingsClass.GridScale) + 4));
+        private void GridViewBackground_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (UserSettingsClass.GridPosition == "Center" && itemsPanel != null)
+                SizeCenteredColumns();
+        }
 
-            // Adjust scrollbar margins as well
-            ScrollViewerExtensions.SetVerticalScrollBarMargin(ItemsGridView, new Thickness(0, 0, -20, 0));
+        private void SizeCenteredColumns()
+        {
+            double width = GridViewBackground.ActualWidth;
+            if (width <= 0)
+                return;
+
+            // Leave the GridView wide enough for its scrollbar. Center the visible row
+            // of tiles, excluding the trailing margin on the last item container.
+            const double gap = 4;
+            const double sideMargin = 20;
+            double slot = Math.Ceiling(105 * Math.Sqrt(UserSettingsClass.GridScale) + gap);
+            int columns = Math.Max(1, (int)Math.Floor((width - 2 * sideMargin + gap) / slot));
+            // Snap the margin down to a device pixel so the margin and tile
+            // alignment do not both round a half-pixel upward.
+            double rasterScale = GridViewBackground.XamlRoot?.RasterizationScale ?? 1;
+            double left = Math.Max(0, Math.Floor((width - columns * slot + gap) * rasterScale / 2) / rasterScale);
+            itemsPanel.ItemWidth = slot;
+            itemsPanel.MaximumRowsOrColumns = columns;
+            ItemsGridView.Margin = new Thickness(left, 10, 0, 20);
         }
 
         /// <summary>
@@ -341,9 +362,6 @@ namespace LauncherXWinUI
                 // Once we have initialised the UserSettingsClass with the correct values, update from UserSettingsClass
                 ApplyFromSettings();
 
-                // Monitor when the window is resized so that we can adjust the position of the GridView as necesssary
-                this.SizeChanged += WindowEx_SizeChanged;
-
                 // Upgrade items as well
                 List<Dictionary<string, object>> oldLauncherXItems = await UserSettingsClass.UpgradeOldLauncherXItems();
 
@@ -366,9 +384,6 @@ namespace LauncherXWinUI
 
                 // Once we have initialised the UserSettingsClass with the correct values, update from UserSettingsClass
                 ApplyFromSettings();
-
-                // Monitor when the window is resized so that we can adjust the position of the GridView as necesssary
-                this.SizeChanged += WindowEx_SizeChanged;
 
                 // Load LauncherX items as normal
                 List<UserControl> controls = await UserSettingsClass.LoadLauncherXItems();
@@ -937,20 +952,6 @@ namespace LauncherXWinUI
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
             this.Close();
-        }
-
-        // When window resized
-        private void WindowEx_SizeChanged(object sender, WindowSizeChangedEventArgs args)
-        {
-            // Align the GridView (Update from GridPosition)
-            if (UserSettingsClass.GridPosition == "Left")
-            {
-                AlignGridViewLeft();
-            }
-            else if (UserSettingsClass.GridPosition == "Center")
-            {
-                AlignGridViewCenter();
-            }
         }
 
         // Event handlers for multiselect
