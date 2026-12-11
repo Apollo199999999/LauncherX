@@ -31,6 +31,8 @@ namespace LauncherXWinUI
         /// </summary>
         public MultiFileSystemWatcher multiFileSystemWatcher = new MultiFileSystemWatcher();
 
+        private ItemsWrapGrid fixedColumnsPanel;
+
         public MainWindow()
         {
             this.InitializeComponent();
@@ -129,15 +131,7 @@ namespace LauncherXWinUI
                 AddAllDropdownButton.Visibility = Visibility.Collapsed;
             }
 
-            // Align the GridView (Update from GridPosition)
-            if (UserSettingsClass.GridPosition == "Left")
-            {
-                AlignGridViewLeft();
-            }
-            else if (UserSettingsClass.GridPosition == "Center")
-            {
-                AlignGridViewCenter();
-            }
+            ApplyGridAlignment();
 
             // Update the activation shortcut
             App.ActivationHotKeyHook.UnregisterHotKey();
@@ -173,6 +167,74 @@ namespace LauncherXWinUI
                     }
                 }
             }
+        }
+
+        private void ApplyGridAlignment()
+        {
+            if (UserSettingsClass.GridPosition == "FixedColumns")
+            {
+                ItemsGridView.HorizontalAlignment = HorizontalAlignment.Stretch;
+                ItemsGridView.Width = double.NaN;
+                ItemsGridView.Padding = new Thickness(0);
+                ItemsGridView.ItemsPanel = (ItemsPanelTemplate)GridViewBackground.Resources["FixedColumnsPanel"];
+                ScrollViewerExtensions.SetVerticalScrollBarMargin(ItemsGridView, new Thickness(0));
+                if (fixedColumnsPanel != null)
+                    SizeFixedColumns();
+                return;
+            }
+
+            if (ItemsGridView.ReadLocalValue(ItemsControl.ItemsPanelProperty) != DependencyProperty.UnsetValue)
+            {
+                fixedColumnsPanel = null;
+                ItemsGridView.ClearValue(ItemsControl.ItemsPanelProperty);
+                ItemsGridView.ClearValue(Control.PaddingProperty);
+                ItemsGridView.Margin = new Thickness(20, 10, 20, 20);
+            }
+
+            if (UserSettingsClass.GridPosition == "Left")
+            {
+                AlignGridViewLeft();
+            }
+            else if (UserSettingsClass.GridPosition == "Center")
+            {
+                AlignGridViewCenter();
+            }
+        }
+
+        private void FixedColumnsPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (UserSettingsClass.GridPosition != "FixedColumns")
+                return;
+
+            fixedColumnsPanel = (ItemsWrapGrid)sender;
+            SizeFixedColumns();
+        }
+
+        private void GridViewBackground_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (UserSettingsClass.GridPosition == "FixedColumns" && fixedColumnsPanel != null)
+                SizeFixedColumns();
+        }
+
+        private void SizeFixedColumns()
+        {
+            double width = GridViewBackground.ActualWidth;
+            if (width <= 0)
+                return;
+
+            // A tile container has a trailing 4-DIP margin. Exclude the last
+            // margin when centring the visible row, leaving room for the scrollbar.
+            const double gap = 4;
+            const double sideMargin = 20;
+            double slot = Math.Ceiling(105 * Math.Sqrt(UserSettingsClass.GridScale) + gap);
+            int columns = Math.Max(1, (int)Math.Floor((width - 2 * sideMargin + gap) / slot));
+
+            // Avoid rounding both the grid margin and the tile alignment upward.
+            double rasterScale = GridViewBackground.XamlRoot?.RasterizationScale ?? 1;
+            double left = Math.Max(0, Math.Floor((width - columns * slot + gap) * rasterScale / 2) / rasterScale);
+            fixedColumnsPanel.ItemWidth = slot;
+            fixedColumnsPanel.MaximumRowsOrColumns = columns;
+            ItemsGridView.Margin = new Thickness(left, 10, 0, 20);
         }
 
         /// <summary>
@@ -939,18 +1001,11 @@ namespace LauncherXWinUI
             this.Close();
         }
 
-        // When window resized
+        // The fixed-column mode follows the arranged viewport's size.
         private void WindowEx_SizeChanged(object sender, WindowSizeChangedEventArgs args)
         {
-            // Align the GridView (Update from GridPosition)
-            if (UserSettingsClass.GridPosition == "Left")
-            {
-                AlignGridViewLeft();
-            }
-            else if (UserSettingsClass.GridPosition == "Center")
-            {
-                AlignGridViewCenter();
-            }
+            if (UserSettingsClass.GridPosition != "FixedColumns")
+                ApplyGridAlignment();
         }
 
         // Event handlers for multiselect

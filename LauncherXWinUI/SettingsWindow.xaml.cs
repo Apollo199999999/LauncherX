@@ -45,7 +45,7 @@ namespace LauncherXWinUI
             ChangeHeaderTextBox.Text = UserSettingsClass.HeaderText;
             FullscreenToggleSwitch.IsOn = UserSettingsClass.UseFullscreen;
             MinimalistModeToggleSwitch.IsOn = UserSettingsClass.UseMinimalistMode;
-            GridAlignComboBox.SelectedItem = UserSettingsClass.GridPosition;
+            GridAlignComboBox.SelectedValue = UserSettingsClass.GridPosition;
             KeyComboControl.KeyCombo = UserSettingsClass.ActivationShortcut;
             RunOnStartupToggleSwitch.IsOn = UserSettingsClass.RunOnStartup;
             MinimiseOnItemLaunchToggleSwitch.IsOn = UserSettingsClass.MinimiseOnItemLaunch;
@@ -104,9 +104,11 @@ namespace LauncherXWinUI
 
         private void GridAlignComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // Update UserSettingsClass
-            UserSettingsClass.GridPosition = GridAlignComboBox.SelectedItem.ToString();
-            UserSettingsClass.WriteSettingsFile();
+            if (GridAlignComboBox.SelectedValue is string gridPosition)
+            {
+                UserSettingsClass.GridPosition = gridPosition;
+                UserSettingsClass.WriteSettingsFile();
+            }
         }
 
         private void KeyComboControl_OnNewKeyboardShortcutRegistered(object sender, EventArgs e)
