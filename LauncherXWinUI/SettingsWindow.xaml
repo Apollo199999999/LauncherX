@@ -87,6 +87,18 @@
                         TickPlacement="None" />
                 </wct:SettingsCard>
 
+                <wct:SettingsCard Margin="0,5,0,0" Header="Tile width">
+                    <NumberBox x:Name="TileWidthBox" Width="150" Minimum="80" Maximum="240"
+                        SpinButtonPlacementMode="Compact" />
+                </wct:SettingsCard>
+                <wct:SettingsCard Margin="0,5,0,0" Header="Label size">
+                    <NumberBox x:Name="LabelSizeBox" Width="150" Minimum="10" Maximum="24"
+                        SpinButtonPlacementMode="Compact" />
+                </wct:SettingsCard>
+                <wct:SettingsCard Margin="0,5,0,0" Header="Label font">
+                    <TextBox x:Name="LabelFontBox" Width="220" PlaceholderText="System default" />
+                </wct:SettingsCard>
+
                 <!--  Header text  -->
                 <wct:SettingsCard
                     Margin="0,5,0,0"

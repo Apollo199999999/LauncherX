@@ -196,7 +196,9 @@ namespace LauncherXWinUI
             // Fix the width of the ItemsGridView to perfectly match the row of GridViewTiles/GridViewTileGroups
             // Since the ItemsGridView has HorizontalAlignment = Center, this will thus center the ItemsGridView
             // +4 is because by default, a GridViewItem has a right margin of 4
-            ItemsGridView.Width = Math.Floor(ControlsGrid.Width / (105 * Math.Sqrt(UserSettingsClass.GridScale) + 4)) * ((105 * Math.Sqrt(UserSettingsClass.GridScale) + 4));
+            double slot = UserSettingsClass.TileWidth * Math.Sqrt(UserSettingsClass.GridScale) + 4;
+            double available = Math.Max(0, ControlsGrid.ActualWidth);
+            ItemsGridView.Width = available < slot ? available : Math.Floor(available / slot) * slot;
 
             // Adjust scrollbar margins as well
             ScrollViewerExtensions.SetVerticalScrollBarMargin(ItemsGridView, new Thickness(0, 0, -20, 0));
