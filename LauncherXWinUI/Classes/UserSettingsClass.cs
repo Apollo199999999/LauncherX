@@ -22,6 +22,9 @@ namespace LauncherXWinUI.Classes
     {
         // Intialise this class with default values, in case some values dont exist in userSettings.json
         public string headerText { get; set; } = "My files, folders, and websites";
+        public double tileWidth { get; set; } = 105;
+        public double labelSize { get; set; } = 12;
+        public string labelFont { get; set; } = "";
         public double gridScale { get; set; } = 1.0f;
         public bool useFullscreen { get; set; } = false;
         public bool useMinimalistMode { get; set; } = false;
@@ -77,6 +80,9 @@ namespace LauncherXWinUI.Classes
         ///<summary>
         /// Variable which stores how large the controls are rendered in the GridView in MainWindow.xaml
         ///</summary>
+        public static double TileWidth = 105;
+        public static double LabelSize = 12;
+        public static string LabelFont = "";
         public static double GridScale = 1.0f;
 
         /// <summary>
@@ -303,6 +309,9 @@ namespace LauncherXWinUI.Classes
             var userSettingsJson = new UserSettingsJson
             {
                 headerText = HeaderText,
+                tileWidth = TileWidth,
+                labelSize = LabelSize,
+                labelFont = LabelFont,
                 gridScale = GridScale,
                 useFullscreen = UseFullscreen,
                 useMinimalistMode = UseMinimalistMode,
@@ -331,6 +340,9 @@ namespace LauncherXWinUI.Classes
 
                 // Assign variables
                 HeaderText = userSettingsJson.headerText;
+                TileWidth = Math.Clamp(userSettingsJson.tileWidth, 80, 240);
+                LabelSize = Math.Clamp(userSettingsJson.labelSize, 10, 24);
+                LabelFont = userSettingsJson.labelFont?.Trim() ?? "";
                 GridScale = userSettingsJson.gridScale;
                 UseFullscreen = userSettingsJson.useFullscreen;
                 UseMinimalistMode = userSettingsJson.useMinimalistMode;

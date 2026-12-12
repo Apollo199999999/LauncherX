@@ -1,3 +1,4 @@
+using LauncherXWinUI.Classes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -56,7 +57,11 @@ namespace LauncherXWinUI.Controls.GridViewItems
         public double Size
         {
             get => (double)GetValue(SizeProperty);
-            set => SetValue(SizeProperty, value);
+            set
+            {
+                if (Size == value) ApplyAppearance(value);
+                else SetValue(SizeProperty, value);
+            }
         }
 
         DependencyProperty SizeProperty = DependencyProperty.Register(
@@ -67,14 +72,18 @@ namespace LauncherXWinUI.Controls.GridViewItems
 
         private static void OnSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            GridViewTileGroup gridViewTileGroup = d as GridViewTileGroup;
-            double? newScale = e.NewValue as double?;
-            if (newScale != null)
+            ((GridViewTileGroup)d).ApplyAppearance((double)e.NewValue);
+        }
+
+        private void ApplyAppearance(double scale)
+        {
+            var gridViewTileGroup = this;
+            if (scale > 0)
             {
                 // Calculate new dimensions
-                double newSize = Math.Sqrt(newScale.Value);
-                double newWidth = 105 * newSize;
-                double newHeight = 95 * newSize;
+                double newSize = Math.Sqrt(scale);
+                double newWidth = UserSettingsClass.TileWidth * newSize;
+                double newHeight = Math.Max(95, UserSettingsClass.LabelSize * 5) * newSize;
 
                 // Update control dimensions
                 gridViewTileGroup.ControlBorder.Width = newWidth;
@@ -89,7 +98,11 @@ namespace LauncherXWinUI.Controls.GridViewItems
                 }
 
                 // Update the font size of the textblock
-                gridViewTileGroup.TileText.FontSize = newSize * 12;
+                TileText.FontSize = newSize * UserSettingsClass.LabelSize;
+                if (string.IsNullOrWhiteSpace(UserSettingsClass.LabelFont))
+                    TileText.ClearValue(TextBlock.FontFamilyProperty);
+                else
+                    TileText.FontFamily = new FontFamily(UserSettingsClass.LabelFont);
             }
         }
 

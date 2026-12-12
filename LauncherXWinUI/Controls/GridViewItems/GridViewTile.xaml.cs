@@ -41,7 +41,11 @@ namespace LauncherXWinUI.Controls.GridViewItems
         public double Size
         {
             get => (double)GetValue(SizeProperty);
-            set => SetValue(SizeProperty, value);
+            set
+            {
+                if (Size == value) ApplyAppearance(value);
+                else SetValue(SizeProperty, value);
+            }
         }
 
         DependencyProperty SizeProperty = DependencyProperty.Register(
@@ -52,14 +56,18 @@ namespace LauncherXWinUI.Controls.GridViewItems
 
         private static void OnSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            GridViewTile gridViewTile = d as GridViewTile;
-            double? newScale = e.NewValue as double?;
-            if (newScale != null)
+            ((GridViewTile)d).ApplyAppearance((double)e.NewValue);
+        }
+
+        private void ApplyAppearance(double scale)
+        {
+            var gridViewTile = this;
+            if (scale > 0)
             {
                 // Calculate new dimensions
-                double newSize = Math.Sqrt(newScale.Value);
-                double newWidth = 105 * newSize;
-                double newHeight = 95 * newSize;
+                double newSize = Math.Sqrt(scale);
+                double newWidth = UserSettingsClass.TileWidth * newSize;
+                double newHeight = Math.Max(95, UserSettingsClass.LabelSize * 5) * newSize;
 
                 // Update control dimensions
                 gridViewTile.ControlBorder.Width = newWidth;
@@ -72,7 +80,11 @@ namespace LauncherXWinUI.Controls.GridViewItems
                 gridViewTile.LinkedFolderImage.Stretch = Stretch.Uniform;
 
                 // Update the font size of the textblock
-                gridViewTile.TileText.FontSize = newSize * 12;
+                TileText.FontSize = newSize * UserSettingsClass.LabelSize;
+                if (string.IsNullOrWhiteSpace(UserSettingsClass.LabelFont))
+                    TileText.ClearValue(TextBlock.FontFamilyProperty);
+                else
+                    TileText.FontFamily = new FontFamily(UserSettingsClass.LabelFont);
 
                 // Update the DecodePixelWidth of the Image control, for anti-aliased rendering
                 BitmapImage imgSource = gridViewTile.TileImage.Source as BitmapImage;

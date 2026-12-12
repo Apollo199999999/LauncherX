@@ -41,6 +41,15 @@ namespace LauncherXWinUI
             UIFunctionsClass.PreventWindowMaximise(this);
 
             // Update the textbox and slider to show correct values
+            TileWidthBox.ValueChanged -= SaveAppearance;
+            LabelSizeBox.ValueChanged -= SaveAppearance;
+            LabelFontBox.TextChanged -= SaveAppearance;
+            TileWidthBox.Value = UserSettingsClass.TileWidth;
+            LabelSizeBox.Value = UserSettingsClass.LabelSize;
+            LabelFontBox.Text = UserSettingsClass.LabelFont;
+            TileWidthBox.ValueChanged += SaveAppearance;
+            LabelSizeBox.ValueChanged += SaveAppearance;
+            LabelFontBox.TextChanged += SaveAppearance;
             ScaleSlider.Value = UserSettingsClass.GridScale;
             ChangeHeaderTextBox.Text = UserSettingsClass.HeaderText;
             FullscreenToggleSwitch.IsOn = UserSettingsClass.UseFullscreen;
@@ -72,6 +81,14 @@ namespace LauncherXWinUI
             KeyComboControl.Unloaded += (s, e) => KeyComboControl.OnNewKeyboardShortcutRegistered -= KeyComboControl_OnNewKeyboardShortcutRegistered;
             RunOnStartupToggleSwitch.Unloaded += (s, e) => RunOnStartupToggleSwitch.Toggled -= RunOnStartupToggleSwitch_Toggled;
             MinimiseOnItemLaunchToggleSwitch.Unloaded += (s, e) => MinimiseOnItemLaunchToggleSwitch.Toggled -= MinimiseOnItemLaunchToggleSwitch_Toggled;
+        }
+
+        private void SaveAppearance(object sender, object args)
+        {
+            if (double.IsFinite(TileWidthBox.Value)) UserSettingsClass.TileWidth = TileWidthBox.Value;
+            if (double.IsFinite(LabelSizeBox.Value)) UserSettingsClass.LabelSize = LabelSizeBox.Value;
+            UserSettingsClass.LabelFont = LabelFontBox.Text.Trim();
+            UserSettingsClass.WriteSettingsFile();
         }
 
         private void ScaleSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
