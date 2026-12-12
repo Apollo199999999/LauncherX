@@ -42,13 +42,60 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!--  Use our custom titlebar control  -->
-            <local:Titlebar
-                x:Name="AppTitleBar"
-                Title="LauncherX - Modern app launcher for Windows"
-                Grid.Row="0"
-                Icon="Resources\icon.ico"
-                Visibility="Collapsed" />
+            <!-- Only the title is draggable. Reserve the native caption area on the right. -->
+            <Grid x:Name="TitleBarRow" Grid.Row="0" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="CaptionInset" Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <local:Titlebar
+                    x:Name="AppTitleBar"
+                    Title="LauncherX - Modern app launcher for Windows"
+                    Icon="Resources\icon.ico" />
+                <ToggleButton
+                    x:Name="PinButton"
+                    Grid.Column="1"
+                    Width="44"
+                    Height="32"
+                    Padding="0"
+                    VerticalAlignment="Top"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="PinButton_Click">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Surface" Background="Transparent" CornerRadius="4">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Surface.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Surface.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Content="{TemplateBinding Content}" />
+                            </Border>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                    <Canvas Width="16" Height="16">
+                        <Canvas.RenderTransform>
+                            <RotateTransform Angle="35" CenterX="8" CenterY="8" />
+                        </Canvas.RenderTransform>
+                        <Path x:Name="PinHead" Data="M4.5,1.5 H11.5 V3 H10.5 V7 L12.5,9 V10 H3.5 V9 L5.5,7 V3 H4.5 Z"
+                            Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeLineJoin="Round" />
+                        <Line X1="8" Y1="10" X2="8" Y2="15" Stroke="{ThemeResource TextFillColorPrimaryBrush}" />
+                    </Canvas>
+                </ToggleButton>
+            </Grid>
 
             <Grid
                 x:Name="ControlsGrid"

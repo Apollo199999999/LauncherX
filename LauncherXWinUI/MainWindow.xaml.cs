@@ -87,7 +87,7 @@ namespace LauncherXWinUI
             {
                 // Hide custom titlebar
                 this.ExtendsContentIntoTitleBar = false;
-                AppTitleBar.Visibility = Visibility.Collapsed;
+                TitleBarRow.Visibility = Visibility.Collapsed;
 
                 // Adjust controls
                 CloseButton.Visibility = Visibility.Visible;
@@ -100,7 +100,7 @@ namespace LauncherXWinUI
             {
                 // Set custom titlebar
                 this.ExtendsContentIntoTitleBar = true;
-                AppTitleBar.Visibility = Visibility.Visible;
+                TitleBarRow.Visibility = Visibility.Visible;
                 this.SetTitleBar(AppTitleBar);
 
                 // Adjust controls
@@ -110,6 +110,9 @@ namespace LauncherXWinUI
                 // Set normal windowing mode
                 this.AppWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.Default);
             }
+
+            UpdateCaptionLayout();
+            ApplyPinState();
 
             // Show/Hide the necessary UI elements for minimalist mode (Update from UseMinimalistMode)
             if (UserSettingsClass.UseMinimalistMode == true)
@@ -316,6 +319,8 @@ namespace LauncherXWinUI
         // Event Handlers
         public async void Container_Loaded(object sender, RoutedEventArgs e)
         {
+            Container.XamlRoot.Changed -= Root_Changed;
+            Container.XamlRoot.Changed += Root_Changed;
             // Set Window icon
             UIFunctionsClass.SetWindowLauncherXIcon(this);
 
@@ -1046,9 +1051,58 @@ namespace LauncherXWinUI
         }
 
         // The last event handler - save items when the window is closed
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        // FullScreenPresenter does not expose OverlappedPresenter.IsAlwaysOnTop.
+        private static void SetTopmost(Window window, bool enabled)
+        {
+            const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10;
+            var insertAfter = new IntPtr(enabled ? -1 : -2); // HWND_TOPMOST / HWND_NOTOPMOST
+            SetWindowPos(WinRT.Interop.WindowNative.GetWindowHandle(window), insertAfter,
+                0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        }
+
+        private void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
+            => UpdateCaptionLayout();
+
+        private void UpdateCaptionLayout()
+        {
+            if (Container.XamlRoot == null || TitleBarRow.Visibility != Visibility.Visible) return;
+            var bar = AppWindow.TitleBar;
+            double scale = Container.XamlRoot.RasterizationScale;
+            CaptionInset.Width = new GridLength(Math.Ceiling(bar.RightInset / scale));
+            if (bar.Height > 0) PinButton.Height = Math.Min(AppTitleBar.Height, bar.Height / scale);
+        }
+
+        private void PinButton_Click(object sender, RoutedEventArgs e)
+        {
+            UserSettingsClass.AlwaysOnTop = PinButton.IsChecked == true;
+            ApplyPinState();
+            UserSettingsClass.WriteSettingsFile();
+        }
+
+        private void ApplyPinState()
+        {
+            SetTopmost(this, UserSettingsClass.AlwaysOnTop);
+            UpdatePinButton();
+        }
+
+        private void UpdatePinButton()
+        {
+            bool pinned = UserSettingsClass.AlwaysOnTop;
+            PinButton.IsChecked = pinned;
+            PinHead.Fill = pinned
+                ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 145, 145, 145))
+                : null;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinButton, "Always on top");
+            ToolTipService.SetToolTip(PinButton, pinned ? "Unpin window" : "Pin window");
+        }
+
         private void WindowEx_Closed(object sender, WindowEventArgs args)
         {
             multiFileSystemWatcher.Dispose();
+            if (Container.XamlRoot != null) Container.XamlRoot.Changed -= Root_Changed;
             UserSettingsClass.SaveLauncherXItems(ItemsGridView.Items);
         }
     }

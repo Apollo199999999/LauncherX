@@ -98,6 +98,11 @@
                     <TextBox x:Name="ChangeHeaderTextBox" Width="220" />
                 </wct:SettingsCard>
 
+                <wct:SettingsCard Margin="0,5,0,0" Header="Always on top"
+                    Description="Keep LauncherX above other windows.">
+                    <ToggleSwitch x:Name="PinSwitch" OffContent="No" OnContent="Yes" />
+                </wct:SettingsCard>
+
                 <!--  Fullscreen  -->
                 <wct:SettingsCard
                     Margin="0,5,0,0"
