@@ -33,6 +33,23 @@ namespace LauncherXWinUI.Controls.GridViewItems
             TilePanel.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         }
 
+        private string description = "";
+        public string Description
+        {
+            get => description;
+            set
+            {
+                description = value?.Trim() ?? "";
+                UpdateTooltip();
+            }
+        }
+
+        private void UpdateTooltip()
+        {
+            ToolTipService.SetToolTip(TilePanel, Description.Length > 0
+                ? Description : DisplayText + " - " + ExecutingPath);
+        }
+
         // Declare properties that this control will have
 
         /// <summary>
@@ -154,8 +171,7 @@ namespace LauncherXWinUI.Controls.GridViewItems
                 gridViewTile.TileText.Text = newDisplayText;
 
                 // Update tooltip
-                string tooltipString = newDisplayText + " - " + gridViewTile.ExecutingPath;
-                ToolTipService.SetToolTip(gridViewTile.TilePanel, tooltipString);
+                gridViewTile.UpdateTooltip();
             }
         }
 
@@ -183,8 +199,7 @@ namespace LauncherXWinUI.Controls.GridViewItems
             if (newExecutingPath != null)
             {
                 // Update tooltip
-                string tooltipString = gridViewTile.DisplayText + " - " + newExecutingPath;
-                ToolTipService.SetToolTip(gridViewTile.TilePanel, tooltipString);
+                gridViewTile.UpdateTooltip();
             }
         }
 
@@ -596,6 +611,7 @@ namespace LauncherXWinUI.Controls.GridViewItems
             editItemWindow = new EditItemWindow();
             editItemWindow.EditDialogImage.Source = this.ImageSource;
             editItemWindow.EditDisplayTextTextBox.Text = this.DisplayText;
+            editItemWindow.EditDescriptionTextBox.Text = this.Description;
             TempCustomImagePath = this.CustomImagePath;
 
             // Show the launch args section only if this is a file
@@ -625,6 +641,7 @@ namespace LauncherXWinUI.Controls.GridViewItems
         {
             // Update props of this GridViewTile
             this.DisplayText = editItemWindow.EditDisplayTextTextBox.Text;
+            this.Description = editItemWindow.EditDescriptionTextBox.Text;
             this.ImageSource = editItemWindow.EditDialogImage.Source as BitmapImage;
             this.CustomImagePath = TempCustomImagePath;
 

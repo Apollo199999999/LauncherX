@@ -8,12 +8,14 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:winex="using:WinUIEx"
     Title="Edit item"
-    Width="385"
-    Height="370"
+    Width="500"
+    Height="510"
+    MinWidth="380"
+    MinHeight="370"
     IsAlwaysOnTop="True"
     IsMaximizable="False"
     IsMinimizable="False"
-    IsResizable="False"
+    IsResizable="True"
     mc:Ignorable="d">
 
     <Grid
@@ -71,8 +73,8 @@
             </StackPanel>
         </StackPanel>
 
+        <ScrollViewer Grid.Row="2" HorizontalScrollMode="Disabled">
         <Grid
-            Grid.Row="2"
             Margin="20,20,20,0"
             HorizontalAlignment="Stretch">
             <Grid.ColumnDefinitions>
@@ -81,6 +83,7 @@
             </Grid.ColumnDefinitions>
 
             <Grid.RowDefinitions>
+                <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
             </Grid.RowDefinitions>
@@ -117,9 +120,17 @@
                 Margin="10,10,0,0"
                 HorizontalAlignment="Stretch"
                 x:FieldModifier="Public"
+                TextWrapping="Wrap"
                 PlaceholderText="Launch arguments (optional)"
                 Visibility="Collapsed" />
+
+            <TextBlock Grid.Row="2" Margin="0,10,0,0" Text="Description:" />
+            <TextBox x:Name="EditDescriptionTextBox" x:FieldModifier="Public"
+                Grid.Row="2" Grid.Column="1" Margin="10,10,0,0"
+                AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
+                PlaceholderText="Leave blank to show the default tooltip" />
         </Grid>
+        </ScrollViewer>
 
         <!--  Dialog buttons  -->
         <Grid

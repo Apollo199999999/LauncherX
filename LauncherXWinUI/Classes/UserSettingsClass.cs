@@ -38,6 +38,7 @@ namespace LauncherXWinUI.Classes
     {
         public string executingPath { get; set; } = "";
         public string executingArguments { get; set; } = "";
+        public string description { get; set; } = "";
         public string displayText { get; set; } = "";
         public string customImagePath { get; set; } = "";
         public bool isLinkedFolder { get; set; } = false;
@@ -437,6 +438,7 @@ namespace LauncherXWinUI.Classes
             {
                 executingPath = gridViewTile.ExecutingPath,
                 executingArguments = gridViewTile.ExecutingArguments,
+                description = gridViewTile.Description,
                 displayText = gridViewTile.DisplayText,
                 customImagePath = gridViewTile.CustomImagePath,
                 isLinkedFolder = gridViewTile.IsLinkedFolder
@@ -536,6 +538,7 @@ namespace LauncherXWinUI.Classes
             GridViewTile gridViewTile = new GridViewTile();
             gridViewTile.ExecutingPath = gridViewTileJson.executingPath;
             gridViewTile.ExecutingArguments = gridViewTileJson.executingArguments;
+            gridViewTile.Description = gridViewTileJson.description;
             gridViewTile.DisplayText = gridViewTileJson.displayText;
             gridViewTile.IsLinkedFolder = gridViewTileJson.isLinkedFolder;
             gridViewTile.Size = GridScale;
