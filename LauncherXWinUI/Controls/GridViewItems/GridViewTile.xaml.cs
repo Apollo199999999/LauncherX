@@ -28,6 +28,14 @@ namespace LauncherXWinUI.Controls.GridViewItems
         public GridViewTile()
         {
             this.InitializeComponent();
+            MinimiseOnItemLaunch = UserSettingsClass.MinimiseOnItemLaunch;
+            PointerCaptureLost += (_, e) =>
+            {
+                if (_middlePointer != e.Pointer.PointerId) return;
+                _middlePointer = null;
+                UnhighlightControl();
+            };
+
 
             // For some reason, StackPanel needs a background for right tap to work
             TilePanel.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
@@ -359,7 +367,7 @@ namespace LauncherXWinUI.Controls.GridViewItems
         /// <summary>
         /// Method to start the process associated with this GridViewTile
         /// </summary>
-        public async Task StartAssociatedProcess(bool runAsAdmin = false)
+        public async Task StartAssociatedProcess(bool runAsAdmin = false, bool? minimise = null)
         {
             // Try to start the executing path
             try
@@ -372,7 +380,7 @@ namespace LauncherXWinUI.Controls.GridViewItems
                 Process.Start(processStartInfo);
 
                 // If successful, minimise LauncherX to taskbar if it is needed
-                if (this.MinimiseOnItemLaunch)
+                if (minimise ?? MinimiseOnItemLaunch)
                 {
                     App.MainWindow.Minimize();
                 }
@@ -435,28 +443,52 @@ namespace LauncherXWinUI.Controls.GridViewItems
         // For event handlers relating to left/right clicking the GridViewTile,
         // we only enable them if the parent GridView has "Single" selection mode,
         // as if we are in multiselect, we want the users to be able to select multiple items
+        private uint? _middlePointer;
+        private bool _suppressMouseTap;
+
         private void GridViewTileControl_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
-            if (IsInteractionEnabled())
+            if (!IsInteractionEnabled()) return;
+            var point = e.GetCurrentPoint(this);
+            // WinUI raises Tapped even after a handled middle-button release.
+            // Remember the button until Tapped or the next mouse press, including cancelled clicks.
+            if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+                _suppressMouseTap = point.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.MiddleButtonPressed;
+            if (point.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.MiddleButtonPressed)
             {
-                HighlightControl();
+                if (CapturePointer(e.Pointer))
+                {
+                    _middlePointer = e.Pointer.PointerId;
+                }
+                e.Handled = true;
+                return;
             }
+            HighlightControl();
         }
 
-        private void GridViewTileControl_PointerReleased(object sender, PointerRoutedEventArgs e)
+        private async void GridViewTileControl_PointerReleased(object sender, PointerRoutedEventArgs e)
         {
-            if (IsInteractionEnabled())
-            {
-                UnhighlightControl();
-            }
+            UnhighlightControl();
+            if (_middlePointer != e.Pointer.PointerId) return;
+            _middlePointer = null;
+            e.Handled = true;
+            var point = e.GetCurrentPoint(this);
+            ReleasePointerCapture(e.Pointer);
+            var pos = point.Position;
+            if (IsInteractionEnabled() && point.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.MiddleButtonReleased
+                && pos.X >= 0 && pos.X < ActualWidth && pos.Y >= 0 && pos.Y < ActualHeight)
+                await StartAssociatedProcess(minimise: !MinimiseOnItemLaunch);
         }
 
         private async void GridViewTileControl_Tapped(object sender, TappedRoutedEventArgs e)
         {
-            if (IsInteractionEnabled())
+            if (_suppressMouseTap && e.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
             {
-                await StartAssociatedProcess();
+                _suppressMouseTap = false;
+                e.Handled = true;
+                return;
             }
+            if (IsInteractionEnabled()) await StartAssociatedProcess();
         }
 
         private void GridViewTileControl_RightTapped(object sender, RightTappedRoutedEventArgs e)
@@ -497,11 +529,18 @@ namespace LauncherXWinUI.Controls.GridViewItems
                 MenuAdminOption.Visibility = Visibility.Visible;
             }
 
+            MenuAlternateOpenOption.Text = MinimiseOnItemLaunch
+                ? "Open and keep LauncherX open" : "Open and minimise LauncherX";
             MenuFlyout flyoutBase = (MenuFlyout)FlyoutBase.GetAttachedFlyout(TilePanel);
             flyoutBase.ShowAt(TilePanel, e.GetPosition(TilePanel));
         }
 
         // Event handlers for right click menu options
+        private async void MenuAlternateOpenOption_Click(object sender, RoutedEventArgs e)
+        {
+            await StartAssociatedProcess(minimise: !MinimiseOnItemLaunch);
+        }
+
         private async void MenuOpenOption_Click(object sender, RoutedEventArgs e)
         {
             // Start the process

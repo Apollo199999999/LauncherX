@@ -70,6 +70,9 @@
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
 
+                    <MenuFlyoutItem x:Name="MenuAlternateOpenOption"
+                        Click="MenuAlternateOpenOption_Click" />
+
                     <MenuFlyoutItem
                         x:Name="MenuAdminOption"
                         Click="MenuAdminOption_Click"
