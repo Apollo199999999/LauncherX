@@ -24,6 +24,7 @@ namespace LauncherXWinUI.Classes
         public string headerText { get; set; } = "My files, folders, and websites";
         public double gridScale { get; set; } = 1.0f;
         public bool useFullscreen { get; set; } = false;
+        public bool alwaysOnTop { get; set; } = false;
         public bool useMinimalistMode { get; set; } = false;
         public string gridPosition { get; set; } = "Left";
         public string activationShortcut { get; set; } = "Ctrl L";
@@ -83,6 +84,7 @@ namespace LauncherXWinUI.Classes
         /// Variable which stores whether LauncherX should be in fullscreen
         /// </summary>
         public static bool UseFullscreen = false;
+        public static bool AlwaysOnTop = false;
 
         /// <summary>
         /// Variable which stores whether LauncherX is in minimalist mode
@@ -305,6 +307,7 @@ namespace LauncherXWinUI.Classes
                 headerText = HeaderText,
                 gridScale = GridScale,
                 useFullscreen = UseFullscreen,
+                alwaysOnTop = AlwaysOnTop,
                 useMinimalistMode = UseMinimalistMode,
                 gridPosition = GridPosition,
                 activationShortcut = ActivationShortcut,
@@ -333,6 +336,7 @@ namespace LauncherXWinUI.Classes
                 HeaderText = userSettingsJson.headerText;
                 GridScale = userSettingsJson.gridScale;
                 UseFullscreen = userSettingsJson.useFullscreen;
+                AlwaysOnTop = userSettingsJson.alwaysOnTop;
                 UseMinimalistMode = userSettingsJson.useMinimalistMode;
                 GridPosition = userSettingsJson.gridPosition;
                 ActivationShortcut = userSettingsJson.activationShortcut;

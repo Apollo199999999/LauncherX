@@ -44,6 +44,9 @@ namespace LauncherXWinUI
             ScaleSlider.Value = UserSettingsClass.GridScale;
             ChangeHeaderTextBox.Text = UserSettingsClass.HeaderText;
             FullscreenToggleSwitch.IsOn = UserSettingsClass.UseFullscreen;
+            PinSwitch.Toggled -= PinSwitch_Toggled;
+            PinSwitch.IsOn = UserSettingsClass.AlwaysOnTop;
+            PinSwitch.Toggled += PinSwitch_Toggled;
             MinimalistModeToggleSwitch.IsOn = UserSettingsClass.UseMinimalistMode;
             GridAlignComboBox.SelectedItem = UserSettingsClass.GridPosition;
             KeyComboControl.KeyCombo = UserSettingsClass.ActivationShortcut;
@@ -85,6 +88,12 @@ namespace LauncherXWinUI
         {
             // Update UserSettingsClass
             UserSettingsClass.HeaderText = ChangeHeaderTextBox.Text;
+            UserSettingsClass.WriteSettingsFile();
+        }
+
+        private void PinSwitch_Toggled(object sender, RoutedEventArgs e)
+        {
+            UserSettingsClass.AlwaysOnTop = PinSwitch.IsOn;
             UserSettingsClass.WriteSettingsFile();
         }
 
