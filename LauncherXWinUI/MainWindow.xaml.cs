@@ -225,7 +225,7 @@ namespace LauncherXWinUI
             // A tile container has a trailing 4-DIP margin. Exclude the last
             // margin when centring the visible row, leaving room for the scrollbar.
             const double gap = 4;
-            const double sideMargin = 20;
+            const double sideMargin = 8;
             double slot = Math.Ceiling(105 * Math.Sqrt(UserSettingsClass.GridScale) + gap);
             int columns = Math.Max(1, (int)Math.Floor((width - 2 * sideMargin + gap) / slot));
 
