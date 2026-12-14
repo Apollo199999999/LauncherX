@@ -136,10 +136,12 @@
                     </wct:SettingsCard.HeaderIcon>
                     <ComboBox
                         x:Name="GridAlignComboBox"
-                        Width="150"
-                        SelectedIndex="0">
-                        <x:String>Left</x:String>
-                        <x:String>Center</x:String>
+                        MinWidth="150"
+                        SelectedIndex="0"
+                        SelectedValuePath="Tag">
+                        <ComboBoxItem Content="Left" Tag="Left" />
+                        <ComboBoxItem Content="Center" Tag="Center" />
+                        <ComboBoxItem Content="Fixed columns (balanced margins)" Tag="FixedColumns" />
                     </ComboBox>
                 </wct:SettingsCard>
 
