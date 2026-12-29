@@ -111,5 +111,14 @@ namespace LauncherXWinUI.Controls.Dialogs
         {
             ExecutingArguments = LaunchArgsTextBox.Text;
         }
+
+        /// <summary>
+        /// Shows or hides the launch-arguments field (Issue #33 feature 10). When the user opts to
+        /// add files "without formatting", the field is hidden and arguments stay empty.
+        /// </summary>
+        public void SetLaunchArgsVisible(bool visible)
+        {
+            LaunchArgsTextBox.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 }

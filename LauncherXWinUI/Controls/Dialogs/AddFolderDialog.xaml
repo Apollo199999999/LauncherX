@@ -54,5 +54,39 @@
                 <TextBlock x:Name="PlaceholderListViewItem" Text="No folder(s) selected" />
             </ListView.Items>
         </ListView>
+
+        <!--  GROUP OPTIONS (user request: same "without a group / into a new group" pair the
+              "Add executables from folder" dialog offers)  -->
+        <Border
+            Margin="0,12,0,0"
+            Padding="10"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="6">
+            <StackPanel Orientation="Vertical">
+                <ToggleSwitch
+                    x:Name="GroupToggle"
+                    OffContent="Add items without a group"
+                    OnContent="Add items into a new group"
+                    IsOn="False"
+                    Toggled="GroupToggle_Toggled" />
+                <StackPanel
+                    x:Name="GroupNamePanel"
+                    Orientation="Vertical"
+                    Margin="0,8,0,0"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        Text="Group name (leave blank for default)"
+                        FontSize="12"
+                        Opacity="0.7"
+                        Margin="0,0,0,4" />
+                    <TextBox
+                        x:Name="GroupNameTextBox"
+                        PlaceholderText="Group 1"
+                        Width="250"
+                        HorizontalAlignment="Left" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </ContentDialog>

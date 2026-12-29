@@ -33,7 +33,9 @@ public class GlobalKeyboardHook
         public int scanCode;
         public int flags;
         public int time;
-        public int dwExtraInfo;
+        // dwExtraInfo is a native ULONG_PTR (pointer-sized). Declaring it as int made the
+        // marshalled struct smaller than the native KBDLLHOOKSTRUCT on x64.
+        public IntPtr dwExtraInfo;
     }
 
     const int WH_KEYBOARD_LL = 13;
@@ -60,7 +62,14 @@ public class GlobalKeyboardHook
         // hook(); <-- Choose!
     }
     ~GlobalKeyboardHook()
-    { unhook(); }
+    {
+        // Only unhook if a hook was actually installed — UnhookWindowsHookEx(IntPtr.Zero) is
+        // invalid, and the finalizer runs even for never-hooked instances.
+        if (Hook != IntPtr.Zero)
+        {
+            try { unhook(); } catch { }
+        }
+    }
 
     public void hook()
     {
@@ -70,7 +79,11 @@ public class GlobalKeyboardHook
 
     public void unhook()
     {
-        UnhookWindowsHookEx(Hook);
+        if (Hook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(Hook);
+            Hook = IntPtr.Zero;
+        }
     }
 
     public int HookProc(int Code, int wParam, ref keyBoardHookStruct lParam)

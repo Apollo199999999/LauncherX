@@ -3,6 +3,7 @@
     x:Class="LauncherXWinUI.Controls.GridViewItems.GridViewTileGroup"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:classes="using:LauncherXWinUI.Classes"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:LauncherXWinUI.Controls.GridViewItems"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -10,37 +11,206 @@
     AllowDrop="True"
     mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <!--  The group dialog's template style must live in the USER CONTROL's resource
+              scope: it is referenced via StaticResource from the ContentDialog attribute
+              below, and a resource referenced by an element cannot be declared inside that
+              same element's own Resources collection (the XAML parser cannot resolve it —
+              the group constructor used to throw "Cannot find a Resource ... StaticContent
+              DialogStyle", which silently killed Add group AND made every restored group
+              fail to load). The template REPLACES the default ContentDialog template with
+              NO VisualStateGroups so nothing can animate — the dialog simply appears.  -->
+        <Style x:Key="StaticContentDialogStyle" TargetType="ContentDialog">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentDialog">
+                        <!--  NOTE: the theme brushes here must be keys that EXIST in WinUI 3
+                              (WinAppSDK). The old UWP names (ContentDialogBackgroundColor,
+                              ContentDialogBorderBrush, ContentDialogTitleForeground) do NOT
+                              resolve at ShowAsync re-parse time and threw XamlParseException
+                              ("Cannot find a Resource ... ContentDialogBackgroundColor").  -->
+                        <Border x:Name="Container">
+                            <Grid x:Name="LayoutRoot">
+                                <!--  TITLEBAR DRAG FIX (user: titlebar not draggable while the
+                                      group dialog is open): the smoke layer covers the whole
+                                      window and its near-transparent fill is hit-testable, so
+                                      clicks on the caption strip landed on the POPUP instead of
+                                      the nonclient passthrough. The outside-click-to-close
+                                      watchdog polls Win32 input directly, so it does NOT need
+                                      this rectangle to receive input.  -->
+                                <Rectangle x:Name="SmokeLayerBackground"
+                                           Fill="#01000000"
+                                           IsHitTestVisible="False" />
+                                <!--  DISTINCT + OPAQUE DIALOG TONE (user: the dialog was nearly
+                                      invisible — LayerFillColorDefaultBrush is ~50% translucent
+                                      over the dim scrim). ApplicationPageBackgroundThemeBrush is
+                                      fully OPAQUE and clearly differs from the main window's
+                                      translucent Mica backdrop.  -->
+                                <Border x:Name="BackgroundElement"
+                                        Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                                        BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
+                                        BorderThickness="1"
+                                        BackgroundSizing="InnerBorderEdge"
+                                        CornerRadius="12"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <ContentPresenter x:Name="Title"
+                                            Grid.Row="0"
+                                            Content="{TemplateBinding Title}"
+                                            ContentTemplate="{TemplateBinding TitleTemplate}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                            HorizontalAlignment="Left"
+                                            Visibility="Collapsed" />
+                                        <ContentPresenter x:Name="Content"
+                                            Grid.Row="1"
+                                            Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                            Margin="0" />
+                                        <Grid x:Name="CommandSpace" Grid.Row="2" HorizontalAlignment="Stretch">
+                                            <!--  ACCENT CLOSE (user request #3 — "حالت پویا"): amber #FFB634
+                                                  fill with black label so Close reads as a real button.
+                                                  AMBER HOVER (dramatic — user report: the previous subtle
+                                                  brighten was invisible): on pointer-over the button
+                                                  brightens clearly AND the CloseHalo ring behind it breathes
+                                                  (the halo is animated in code-behind, independent of the
+                                                  button's visual states).  -->
+                                            <Grid>
+                                                <Ellipse
+                                                    x:Name="CloseHalo"
+                                                    Width="44"
+                                                    Height="44"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Fill="#26FFB634"
+                                                    Opacity="0"
+                                                    IsHitTestVisible="False"
+                                                    Stretch="Uniform" />
+                                                <Button x:Name="CloseButton"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Center"
+                                                    Margin="12,12,12,12"
+                                                    Background="#FFB634"
+                                                    Foreground="Black"
+                                                    Content="{TemplateBinding CloseButtonText}" >
+                                                    <Button.Resources>
+                                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFD24F" />
+                                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#D98A0F" />
+                                                        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="Black" />
+                                                        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="Black" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#FFE8B74A" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#B87A14" />
+                                                    </Button.Resources>
+                                                </Button>
+                                            </Grid>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <FlyoutBase.AttachedFlyout>
         <MenuFlyout x:Name="AddItemFlyout">
             <MenuFlyoutItem Text="Add item to group" />
         </MenuFlyout>
     </FlyoutBase.AttachedFlyout>
 
-    <!--  The BorderThickness is set as such because the bottom border sometimes appears to be too thin  -->
-    <Border
-        x:Name="ControlBorder"
-        AllowDrop="True"
-        BorderThickness="2,2,2,3"
-        CornerRadius="{ThemeResource ControlCornerRadius}">
+    <!--  Persistent translucent "glass" card. Each group is visually separated by: (a) breathing
+          room via the GridViewItem container margin, (b) a soft hairline stroke around every card,
+          (c) a gentle hover "lift" (scale up + brighter glass + accent stroke) animated in
+          code-behind (AnimateGroupHover). Do NOT use AcrylicBrush here — inside a virtualizing
+          GridView it falls back to solid white on scroll/recycle. -->
+    <!--  ELEVATION SHADOW HOST (beautification): a zero-hit-testable Grid behind the card that
+          carries the composition drop shadow (see ApplyCardShadow).  -->
+    <Grid>
+        <Grid
+            x:Name="ShadowHost"
+            IsHitTestVisible="False"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            Margin="0,6,0,-2" />
+        <Border
+            x:Name="ControlBorder"
+            BorderThickness="1"
+            CornerRadius="12"
+            PointerEntered="ControlBorder_PointerEntered"
+            PointerMoved="ControlBorder_PointerMoved"
+            PointerExited="ControlBorder_PointerExited"
+            PointerPressed="ControlBorder_PointerPressed"
+            PointerReleased="ControlBorder_PointerReleased"
+            PointerCaptureLost="ControlBorder_PointerCaptureLost">
+            <Border.Background>
+                <SolidColorBrush x:Name="ControlGlass" Color="#4D000000" Opacity="1" />
+            </Border.Background>
+            <Border.BorderBrush>
+                <SolidColorBrush x:Name="ControlStroke" Color="#6E808080" />
+            </Border.BorderBrush>
         <Grid
             x:Name="GroupPanel"
+            Background="Transparent"
             AllowDrop="True"
             PointerPressed="GroupPanel_PointerPressed"
             PointerReleased="GroupPanel_PointerReleased"
             RightTapped="GroupPanel_RightTapped"
+            ContextRequested="GroupPanel_ContextRequested"
             Tapped="GroupPanel_Tapped">
             <Grid.RowDefinitions>
                 <RowDefinition Height="5*" />
                 <RowDefinition Height="2*" />
             </Grid.RowDefinitions>
 
+            <!--  Glassy hover halo (mirrors the tile's HoverHalo but for the whole group card).  -->
+            <Border
+                x:Name="GroupHoverHalo"
+                Grid.RowSpan="2"
+                Background="#14FFFFFF"
+                BorderBrush="#30FFFFFF"
+                BorderThickness="1.2"
+                CornerRadius="12"
+                IsHitTestVisible="False"
+                Opacity="0" />
+
+            <!--  MULTI-SELECT CHECKBOX (user: smaller, no preview overlap; orange fill when
+                  selected with a bolder tick): 26x26 rounded square at the card corner.  -->
+            <Border
+                x:Name="CheckMarkBorder"
+                Grid.Row="0"
+                Width="26"
+                Height="26"
+                Margin="0,6,6,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                CornerRadius="6"
+                BorderBrush="#9E8A8A8A"
+                BorderThickness="2"
+                Background="#B31C1C20"
+                Visibility="Collapsed">
+                <FontIcon
+                    Glyph="&#xE73E;"
+                    FontSize="14"
+                    FontWeight="Bold"
+                    Foreground="White"
+                    Visibility="Collapsed" />
+            </Border>
+
             <Grid
                 x:Name="ItemsPreviewGrid"
                 Grid.Row="0"
                 Height="Auto"
-                MinWidth="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"
+                Margin="0,0,0,-16"
                 HorizontalAlignment="Center"
-                VerticalAlignment="Center"
+                VerticalAlignment="Bottom"
                 AllowDrop="True">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
@@ -59,38 +229,246 @@
                 VerticalAlignment="Center"
                 AllowDrop="True"
                 TextAlignment="Center"
+                TextWrapping="Wrap"
+                MaxLines="2"
                 TextTrimming="CharacterEllipsis" />
 
+            <!--  Native Close button (matches Desktop build: CloseButtonText="Close"
+                  + DefaultButton="Close" gives the close button the system Accent colour
+                  so it reads as a real action button — user: "رنگ ندارد/سایزش متفاوت است").
+                  The 900 ms StartOutsideClickWatchdog still guards the in-card stray clicks
+                  that the prior 58 log-proven auto-closes were caused by, so restoring the
+                  accent + Enter behaviour is safe.  -->
             <ContentDialog
                 x:Name="GroupDialog"
+                Style="{StaticResource StaticContentDialogStyle}"
+                Visibility="Collapsed"
                 CloseButtonText="Close"
                 DefaultButton="Close">
                 <ContentDialog.Resources>
+                    <!--  NOTE: the StaticContentDialogStyle template is declared in the
+                          UserControl's Resources (top of this file) — see the comment there.  -->
                     <!--  Change MaxWidth and MaxHeight of ContentDialog  -->
                     <x:Double x:Key="ContentDialogMaxWidth">999999999</x:Double>
                     <x:Double x:Key="ContentDialogMaxHeight">999999999</x:Double>
+                    <!--  Nuke every theme brush the GridViewItem container could use to draw
+                          its border/hover/focus rectangle. WinUI 3 keeps re-applying these
+                          theme brushes AFTER our Style setters and AFTER every SelectionChanged
+                          handler runs, so the only way to win is to redefine the brushes in the
+                          dialog's own resource scope. Every value here is the same Transparent
+                          so nothing can ever be painted — the only chrome the user sees is the
+                          tile's own glass HoverHalo.  -->
+                    <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ControlStrokeColorOnAccentDefaultBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ControlStrokeColorOnAccentSecondaryBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ControlStrokeColorForStrongFillWhenOnAccentBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBorderBrushPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBorderBrushSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBorderBrushSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBorderBrushSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemForegroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemForegroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemForegroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemForegroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemForegroundSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="Transparent" />
+                    <!--  Belt-and-braces for multi-select layout: with the bare
+                          ListViewItemPresenter the checkbox placeholder offset can
+                          still shift content when SelectionMode changes. 0 = no offset.  -->
+                    <x:Double x:Key="ListViewItemContentOffsetXForCheckBox">0</x:Double>
                 </ContentDialog.Resources>
 
-                <Grid x:Name="GroupDialogContent">
+                <!--  COMFORTABLE MARGINS (user: the group name hugged the card's left edge) —
+                      the content grid keeps a 24px inset from the card border on all sides.  -->
+                <Grid x:Name="GroupDialogContent" Margin="24,20,24,16">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel
+                    <!--  Header row 1: group name + add/select buttons. Uses a Grid with two
+                          columns so the title keeps its size and the action buttons stay fully
+                          visible even on narrow windows (user: trash button clipped).  -->
+                    <Grid
                         Grid.Row="0"
-                        HorizontalAlignment="Stretch"
-                        Orientation="Horizontal">
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            Style="{ThemeResource SubtitleTextBlockStyle}"
-                            Text="Name of group:" />
-                        <TextBox
-                            x:Name="GroupDialogTitleTextBox"
-                            Width="250"
-                            Margin="10,0,0,0"
-                            HorizontalAlignment="Left" />
-                    </StackPanel>
+                        HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                            <!--  CLICK-TO-EDIT NAME (user request): the header shows ONLY the
+                                  group name. Tapping it swaps in a CHROME-FREE TextBox (no
+                                  border/background) exactly over the text — the user only sees
+                                  the caret at the end of the name and can edit in place.
+                                  Enter / focus loss / Escape commits or cancels.  -->
+                        <StackPanel
+                            x:Name="GroupDialogHeaderTitle"
+                            Grid.Column="0"
+                            Orientation="Horizontal">
+                            <TextBlock
+                                x:Name="GroupDialogNameDisplay"
+                                VerticalAlignment="Center"
+                                Style="{ThemeResource SubtitleTextBlockStyle}"
+                                TextTrimming="CharacterEllipsis"
+                                MaxWidth="380"
+                                Tapped="GroupDialogNameDisplay_Tapped"
+                                ToolTipService.ToolTip="Click to rename" />
+                            <TextBox
+                                x:Name="GroupDialogTitleTextBox"
+                                MinWidth="220"
+                                Margin="-2,-2,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                MinHeight="0"
+                                Height="36"
+                                Padding="2,0,0,0"
+                                BorderThickness="0"
+                                BorderBrush="Transparent"
+                                Background="Transparent"
+                                FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                FontSize="20"
+                                FontWeight="SemiBold"
+                                Visibility="Collapsed"
+                                KeyDown="GroupDialogTitleTextBox_KeyDown"
+                                LostFocus="GroupDialogTitleTextBox_LostFocusEdit" />
+                        </StackPanel>
+
+                        <!--  Action buttons pinned to the trailing edge — ALL at the same
+                              36px height (user request #4) so the header row reads as one
+                              aligned toolbar.  -->
+                        <StackPanel
+                            x:Name="GroupDialogHeaderActions"
+                            Grid.Column="2"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+
+                            <!--  Add items to this group (Issue #33 feature 2)  -->
+                            <Button
+                                x:Name="AddToGroupButton"
+                                Width="36"
+                                Height="36"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                ToolTipService.ToolTip="Add items from LauncherX into this group">
+                                <classes:VectorPlusIcon FontSize="16" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="Bottom">
+                                        <MenuFlyoutItem Click="AddFileToGroup_Click" Text="Add a file">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8E5;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Click="AddFolderToGroup_Click" Text="Add a folder">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8B7;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Click="AddWebsiteToGroup_Click" Text="Add a website">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE774;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+
+                            <!--  SELECT MULTIPLE ITEMS (user: icon-only — the old
+                                  "Select" toggle and "Remove selected" button were replaced by this
+                                  toggle plus the three-dot menu below).  -->
+                            <ToggleButton
+                                x:Name="GroupMultiSelectButton"
+                                Width="36"
+                                Height="36"
+                                Padding="0"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Click="GroupMultiSelectButton_Click"
+                                ToolTipService.ToolTip="Select multiple items">
+                                <FontIcon FontSize="16" Glyph="&#xE762;" />
+                            </ToggleButton>
+
+                            <!--  THREE-DOT MENU (user request): mirrors the main window's MoreToolsButton.
+                                  Contains Sort items by name; the destructive options appear only while
+                                  items are selected in multi-select mode.
+                                  MENU SLICE FIX (user: the menu looked like it was sliced off at the
+                                  bottom): Placement is decided in code (GroupMoreToolsButton_Click
+                                  + GroupAddButton flyouts stay Bottom) — the flyout flips UP when
+                                  there is not enough room below the button inside the window.  -->
+                            <Button
+                                x:Name="GroupMoreToolsButton"
+                                Width="36"
+                                Height="36"
+                                Padding="0"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Click="GroupMoreToolsButton_Click"
+                                ToolTipService.ToolTip="More tools">
+                                <FontIcon FontSize="16" Glyph="&#xE712;" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="Bottom">
+                                        <MenuFlyoutItem
+                                            x:Name="GroupMenuSortOption"
+                                            Click="GroupMenuSortOption_Click"
+                                            Text="Sort items by name">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8CB;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <!--  MENU CUT-LINE FIX: this separator is the LAST visible
+                                              element whenever the destructive options below are
+                                              hidden — the menu then ends with a stray horizontal
+                                              line that looked like the menu was sliced off.
+                                              Its visibility follows the remove options.  -->
+                                        <MenuFlyoutSeparator x:Name="GroupMenuToolsSeparator" />
+                                        <MenuFlyoutItem
+                                            x:Name="GroupMenuRemoveFromGroupOption"
+                                            Click="GroupMenuRemoveFromGroupOption_Click"
+                                            Icon="Remove"
+                                            Text="Remove from group"
+                                            Visibility="Collapsed" />
+                                        <MenuFlyoutItem
+                                            x:Name="GroupMenuRemoveFromLauncherOption"
+                                            Click="GroupMenuRemoveFromLauncherOption_Click"
+                                            Icon="Delete"
+                                            Text="Remove from LauncherX"
+                                            Visibility="Collapsed" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+
+                            <!--  CLOSE FOLDER (user request): header X next to More tools, same
+                                  action as closing the dialog (returns to the launcher).  -->
+                            <Button
+                                x:Name="FolderDialogHeaderCloseButton"
+                                Width="36"
+                                Height="36"
+                                Padding="0"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Click="GroupDialogCloseButton_Click"
+                                ToolTipService.ToolTip="Close folder">
+                                <FontIcon FontSize="16" Glyph="&#xE711;" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
 
                     <GridView
                         x:Name="ItemsGridView"
@@ -101,13 +479,85 @@
                         AllowDrop="True"
                         CanDragItems="True"
                         CanReorderItems="True"
+                        DragItemsStarting="ItemsGridView_DragItemsStarting"
                         DragItemsCompleted="ItemsGridView_DragItemsCompleted"
-                        IsItemClickEnabled="True"
+                        DragOver="ItemsGridView_DragOver"
+                        Drop="ItemsGridView_Drop"
+                        IsItemClickEnabled="False"
+                        IsTabStop="False"
+                        FocusVisualPrimaryThickness="0"
+                        FocusVisualSecondaryThickness="0"
+                        SelectionChanged="ItemsGridView_SelectionChanged"
+                        GotFocus="ItemsGridView_GotFocus"
                         SelectionMode="Single">
+                        <!--  DYNAMIC REORDER (user: neighbours must move out of the way live during a
+                              drag so the user sees where the tile will land). RepositionThemeTransition
+                              animates the neighbour tiles to their new slots as the drag crosses
+                              cells. The multi-select jump-fix is preserved: the mode toggle no longer
+                              triggers these transitions because the tile checkbox overlays are
+                              applied BEFORE SelectionMode flips (single layout pass) and the bare
+                              ContentPresenter template reserves no checkbox strip.  -->
+                        <GridView.ItemContainerTransitions>
+                            <!-- ANIMATION REDESIGN: intentionally EMPTY — the completion flight
+                                 is driven by the composition engine (ReorderAnimator via the
+                                 DragItemsCompleted handler). An empty collection also suppresses
+                                 the default add/delete theme transitions. -->
+                            <TransitionCollection>
+                            </TransitionCollection>
+                        </GridView.ItemContainerTransitions>
                         <GridView.ItemContainerStyle>
+                            <!--  NO-CHROME container (bug fix): the default GridViewItem template
+                                  paints a persistent accent/gold selection ring around every clicked
+                                  item and WinUI 3 often fails to clear it when another item is
+                                  clicked. With single-click-to-open (OpenOnDoubleClick) the ring is
+                                  meaningless anyway. A bare content-only template plus EMPTY visual
+                                  states means the container never paints hover/selection/multiselect
+                                  chrome — the tiles draw all their own visuals.  -->
                             <Style BasedOn="{StaticResource DefaultGridViewItemStyle}" TargetType="GridViewItem">
                                 <!--  Set a background property for GridViewItem for drag and drop events to work properly  -->
                                 <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="CornerRadius" Value="12" />
+                                <!--  Critical: GridViewItem must NOT be a tab stop. When it is, WinUI 3
+                                      fades in a 2px focus rectangle a few hundred ms after the pointer
+                                      stops moving — that is the persistent square frame the user has
+                                      been seeing around the hovered tile. With IsTabStop=False the
+                                      container never enters the focused visual state, and the focus
+                                      rectangle can never be drawn.  -->
+                                <Setter Property="IsTabStop" Value="False" />
+                                <!--  Kill the default GridViewItem chrome (selection ring, focus rectangle,
+                                      pointer-over background) that WinUI 3 paints around the container
+                                      even with an empty template — it lives on the container itself, not
+                                      inside our ContentPresenter, so it was never cleared by the empty
+                                      visual states below. Override the brushes/thicknesses that the
+                                      inherited DefaultGridViewItemStyle would otherwise apply.  -->
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="FocusVisualPrimaryBrush" Value="Transparent" />
+                                <Setter Property="FocusVisualSecondaryBrush" Value="Transparent" />
+                                <Setter Property="FocusVisualPrimaryThickness" Value="0" />
+                                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <!--  MULTI-SELECT SHIFT FIX (user: toggling multi-select made every
+                                              item jump right then snap back): the ListViewItemPresenter
+                                              reserves a checkbox strip in Multiple mode even with every
+                                              brush transparent, shifting each item's content. Swap it
+                                              for a bare ContentPresenter (exactly like the main window's
+                                              container template) — the presenter never participates in
+                                              the multiselect checkbox layout, so the tiles cannot move.
+                                              The tiles draw their own checkbox overlay.  -->
+                                        <ControlTemplate TargetType="GridViewItem">
+                                            <Grid>
+                                                <ContentPresenter
+                                                    Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
                             </Style>
                         </GridView.ItemContainerStyle>
                     </GridView>
@@ -117,6 +567,15 @@
             <FlyoutBase.AttachedFlyout>
                 <MenuFlyout x:Name="RightClickMenu">
                     <MenuFlyoutItem
+                        x:Name="MenuUngroupOption"
+                        Click="MenuUngroupOption_Click"
+                        Text="Ungroup (move items out, delete group)">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE8F0;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem
                         x:Name="MenuRemoveOption"
                         Click="MenuRemoveOption_Click"
                         Icon="Delete"
@@ -125,4 +584,5 @@
             </FlyoutBase.AttachedFlyout>
         </Grid>
     </Border>
+    </Grid>
 </UserControl>

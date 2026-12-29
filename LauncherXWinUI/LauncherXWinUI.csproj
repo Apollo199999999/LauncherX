@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>LauncherXWinUI</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -13,15 +13,22 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- OFFLINE RELEASE BUILD: the local package feed only carries the 10.0.11 crossgen pack,
+         so ReadyToRun for 10.0.3 cannot be resolved (NU1102). A launcher gains nothing from R2R;
+         JIT keeps Release builds working with the offline SDK. -->
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <GenerateDocumentationFile>False</GenerateDocumentationFile>
     <AssemblyName>LauncherX</AssemblyName>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
     <Description>LauncherX - Modern app launcher for Windows</Description>
     <Copyright>Copyright © 2020-present ClickPhase</Copyright>
     <PackageProjectUrl>https://clickphase.vercel.app/launcherx</PackageProjectUrl>
-    <AssemblyVersion>2.2.0.0</AssemblyVersion>
-    <FileVersion>2.2.0.0</FileVersion>
-    <Version>2.2.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
+    <Version>4.0.0.0</Version>
     <PackageIcon>icon.png</PackageIcon>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
@@ -52,15 +59,20 @@
     <Content Include="Resources\LinkedFolderIcon.png">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <Content Include="Resources\MiSans.ttf">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.250402" />
     <PackageReference Include="CommunityToolkit.WinUI.Extensions" Version="8.2.250402" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7175" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.251106002" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260804001" />
     <PackageReference Include="Octokit" Version="14.0.0" />
-    <PackageReference Include="System.Text.Json" Version="10.0.1" />
+    <!-- System.Text.Json is part of the .NET 10 shared framework (Microsoft.NETCore.App);
+         the explicit 10.0.1 package reference was redundant on net8 and would shadow the
+         in-box assembly on net10. -->
     <PackageReference Include="WinUIEx" Version="2.9.0" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
@@ -140,6 +152,9 @@
     <Page Update="SettingsWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Update="Controls\Dialogs\FolderExeSelectionDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 
   <!--
@@ -150,23 +165,16 @@
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x86'">
-    <Optimize>False</Optimize>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <Optimize>False</Optimize>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
-    <Optimize>False</Optimize>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x86'">
-    <Optimize>False</Optimize>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <Optimize>False</Optimize>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
-    <Optimize>False</Optimize>
+
+  <!--
+    CS0612 ('WinUIEx.Icon' is obsolete) fires only from the XAML COMPILER-GENERATED
+    XamlTypeInfo.g.cs, which reflectively registers the obsolete WinUIEx.Icon /
+    WindowEx.TaskBarIcon API. No hand-written source uses the obsolete API (window icons
+    are set through UIFunctionsClass.SetWindowLauncherXIcon), so the warning is noise from
+    generated code and is suppressed here rather than fought.
+  -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0612</NoWarn>
   </PropertyGroup>
   <!-- For launching only single application, we need to disable auto-gen Program.cs -->
   <PropertyGroup>

@@ -48,11 +48,11 @@ namespace LauncherXWinUI
 
             if (keyInstance.IsCurrent)
             {
-                // An existing running instance of LauncherX does not exist, continue the activation
-                keyInstance.Activated += (object sender, AppActivationArguments args) =>
-                {
-                    ExtendedActivationKind kind = args.Kind;
-                };
+                // An existing running instance of LauncherX does not exist, continue the activation.
+                // Also listen for future activations that get redirected here from second instances
+                // (e.g. the user double-clicks a desktop shortcut while LauncherX is minimised to
+                // the system tray). When that happens we must bring the window back up.
+                keyInstance.Activated += OnActivated;
             }
             else
             {
@@ -61,6 +61,18 @@ namespace LauncherXWinUI
             }
 
             return isRedirect;
+        }
+
+        /// <summary>
+        /// Handles activations that are redirected to this (already-running) instance from a
+        /// second instance of LauncherX — for example when the user launches LauncherX from a
+        /// desktop shortcut while it is minimised to the system tray. This fires on a
+        /// background thread, so the actual window activation is marshaled onto the UI thread
+        /// inside App.ActivateFromRedirection().
+        /// </summary>
+        private static void OnActivated(object sender, AppActivationArguments args)
+        {
+            App.ActivateFromRedirection();
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -79,6 +91,9 @@ namespace LauncherXWinUI
         [DllImport("user32.dll")]
         static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("kernel32.dll")]
+        private static extern bool CloseHandle(IntPtr hObject);
+
         private static IntPtr redirectEventHandle = IntPtr.Zero;
 
         /// <summary>
@@ -92,8 +107,20 @@ namespace LauncherXWinUI
             redirectEventHandle = CreateEvent(IntPtr.Zero, true, false, null);
             Task.Run(() =>
             {
-                keyInstance.RedirectActivationToAsync(args).AsTask().Wait();
-                SetEvent(redirectEventHandle);
+                // Set the event in finally — if the redirect faults, the waiting process used to
+                // block on CoWaitForMultipleObjects forever and appear as "app won't open".
+                try
+                {
+                    keyInstance.RedirectActivationToAsync(args).AsTask().Wait();
+                }
+                catch
+                {
+                    // Redirect failures are non-fatal; the primary instance simply won't activate.
+                }
+                finally
+                {
+                    SetEvent(redirectEventHandle);
+                }
             });
 
             uint CWMO_DEFAULT = 0;
@@ -102,9 +129,23 @@ namespace LauncherXWinUI
                CWMO_DEFAULT, INFINITE, 1,
                [redirectEventHandle], out uint handleIndex);
 
-            // Bring the window to the foreground
-            Process process = Process.GetProcessById((int)keyInstance.ProcessId);
-            SetForegroundWindow(process.MainWindowHandle);
+            if (redirectEventHandle != IntPtr.Zero)
+            {
+                CloseHandle(redirectEventHandle);
+                redirectEventHandle = IntPtr.Zero;
+            }
+
+            // Bring the window to the foreground. The primary instance may already have exited
+            // (or expose no window), so guard against Process/MainWindowHandle failures here.
+            try
+            {
+                using Process process = Process.GetProcessById((int)keyInstance.ProcessId);
+                SetForegroundWindow(process.MainWindowHandle);
+            }
+            catch
+            {
+                // Primary instance exited before we could foreground it — nothing to do.
+            }
         }
 
     }

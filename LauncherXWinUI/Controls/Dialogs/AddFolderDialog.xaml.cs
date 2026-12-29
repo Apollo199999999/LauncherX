@@ -30,6 +30,12 @@ namespace LauncherXWinUI.Controls.Dialogs
         public AddFolderDialog()
         {
             this.InitializeComponent();
+
+            // DP property metadata defaults are SHARED across all instances of the type, so the
+            // list must be created per-instance (the shared default used to be mutated via
+            // AddedFolders.Clear(), leaking items between dialogs). Also register with the
+            // correct property type — it was previously registered as typeof(string).
+            SetValue(AddedFoldersProperty, new List<AddFolderDialogListViewItem>());
         }
 
         /// <summary>
@@ -43,11 +49,29 @@ namespace LauncherXWinUI.Controls.Dialogs
 
         DependencyProperty AddedFoldersProperty = DependencyProperty.Register(
             nameof(AddedFolders),
-            typeof(string),
+            typeof(List<AddFolderDialogListViewItem>),
             typeof(AddFolderDialog),
-            new PropertyMetadata(new List<AddFolderDialogListViewItem>()));
+            new PropertyMetadata(null));
 
         // Event Handlers
+
+        /// <summary>
+        /// GROUP OPTIONS (user request): mirrors the "Add executables from folder" dialog —
+        /// the created folder items can go straight into a new named group.
+        /// </summary>
+        public bool CreateGroup => GroupToggle?.IsOn ?? false;
+
+        public string GroupName => GroupNameTextBox?.Text?.Trim() ?? string.Empty;
+
+        private void GroupToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                GroupNamePanel.Visibility = (GroupToggle?.IsOn ?? false) ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch { }
+        }
+
         private async void PickAFolderButton_Click(object sender, RoutedEventArgs e)
         {
             // Configure UI

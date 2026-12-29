@@ -198,6 +198,12 @@ namespace LauncherXWinUI.Classes
         /// <returns>Boolean whether the HotKey was successfully registered</returns>
         public static bool TryRegisterHotKeyFromList(List<Keys> KeysList, HotKeyHook hotKeyHook)
         {
+            // Guard against an empty/null list — Last() used to throw InvalidOperationException.
+            if (KeysList == null || KeysList.Count == 0)
+            {
+                return false;
+            }
+
             // Empty list of ModifierKeys (Win, Shift, Alt, Ctrl)
             // ModifierKeys enum comes from HotKeyHook class
             List<ModifierKeys> modifierKeysList = new List<ModifierKeys>();
@@ -212,25 +218,28 @@ namespace LauncherXWinUI.Classes
 
             for (int i = 0; i < KeysList.Count(); i++)
             {
-                if (KeysList[i] == Keys.LWin)
+                // Recognise BOTH sides of each modifier: raw keyboard capture yields
+                // LShiftKey/RShiftKey etc., which previously fell through as the "final key",
+                // producing nonsense registrations like "Shift+LShiftKey".
+                if (KeysList[i] == Keys.LWin || KeysList[i] == Keys.RWin)
                 {
-                    modifierKeysList.RemoveAt(i);
-                    modifierKeysList.Insert(i, ModifierKeys.Win);
+                    modifierKeysList.RemoveAt(i % modifierKeysList.Count);
+                    modifierKeysList.Insert(i % modifierKeysList.Count, ModifierKeys.Win);
                 }
-                else if (KeysList[i] == Keys.ShiftKey)
+                else if (KeysList[i] == Keys.ShiftKey || KeysList[i] == Keys.LShiftKey || KeysList[i] == Keys.RShiftKey)
                 {
-                    modifierKeysList.RemoveAt(i);
-                    modifierKeysList.Insert(i, ModifierKeys.Shift);
+                    modifierKeysList.RemoveAt(i % modifierKeysList.Count);
+                    modifierKeysList.Insert(i % modifierKeysList.Count, ModifierKeys.Shift);
                 }
-                else if (KeysList[i] == Keys.Menu)
+                else if (KeysList[i] == Keys.Menu || KeysList[i] == Keys.LMenu || KeysList[i] == Keys.RMenu)
                 {
-                    modifierKeysList.RemoveAt(i);
-                    modifierKeysList.Insert(i, ModifierKeys.Alt);
+                    modifierKeysList.RemoveAt(i % modifierKeysList.Count);
+                    modifierKeysList.Insert(i % modifierKeysList.Count, ModifierKeys.Alt);
                 }
-                else if (KeysList[i] == Keys.ControlKey)
+                else if (KeysList[i] == Keys.ControlKey || KeysList[i] == Keys.LControlKey || KeysList[i] == Keys.RControlKey)
                 {
-                    modifierKeysList.RemoveAt(i);
-                    modifierKeysList.Insert(i, ModifierKeys.Control);
+                    modifierKeysList.RemoveAt(i % modifierKeysList.Count);
+                    modifierKeysList.Insert(i % modifierKeysList.Count, ModifierKeys.Control);
                 }
             }
 
@@ -238,6 +247,10 @@ namespace LauncherXWinUI.Classes
 
             switch (KeysList.Count())
             {
+                case 1:
+                    // A single non-modifier key with no modifiers is not a valid global hotkey;
+                    // a single modifier-only combo can't trigger either.
+                    return false;
                 case 2:
                     return hotKeyHook.RegisterHotKey(modifierKeysList[0], lastKey);
                 case 3:
@@ -260,7 +273,9 @@ namespace LauncherXWinUI.Classes
         {
             List<Keys> keysList = new List<Keys>();
 
-            foreach (string key in KeysString.Trim().Split(' '))
+            // RemoveEmptyEntries: double spaces in a stored combo ("Ctrl  L") used to produce an
+            // empty token that made CharToKeycode throw inside Enum.Parse.
+            foreach (string key in KeysString.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 keysList.Add(CharToKeycode(key));
             }

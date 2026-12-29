@@ -5,7 +5,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:app="using:LauncherXWinUI"
     xmlns:local="using:LauncherXWinUI.Controls"
+    xmlns:classes="using:LauncherXWinUI.Classes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:wct="using:CommunityToolkit.WinUI"
@@ -53,32 +55,110 @@
             <Grid
                 x:Name="ControlsGrid"
                 Grid.Row="1"
-                Margin="20,0,20,0">
+                Margin="12,0,12,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <!--  Search Box + Settings Button + Close button (for fullscreen mode)  -->
-                <Grid Margin="0,10,0,0">
+                <Grid
+                    x:Name="ToolbarRow"
+                    Grid.Row="0"
+                    Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
                         <ColumnDefinition Width="auto" />
                     </Grid.ColumnDefinitions>
 
+                    <!--  Active keyboard-layout indicator (Issue #33/14)  -->
+                    <Border
+                        x:Name="KeyboardLayoutIndicator"
+                        Grid.Column="0"
+                        Width="34"
+                        Height="34"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Top"
+                        Background="#FFA500"
+                        CornerRadius="6"
+                        ToolTipService.ToolTip="Click to switch keyboard layout"
+                        Tapped="KeyboardLayoutIndicator_Tapped">
+                        <TextBlock
+                            x:Name="KeyboardLayoutText"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            FontWeight="Bold"
+                            Foreground="Black"
+                            Text="EN" />
+                    </Border>
+
                     <AutoSuggestBox
                         x:Name="SearchBox"
-                        Grid.Column="0"
+                        Grid.Column="1"
                         VerticalAlignment="Top"
                         GotFocus="SearchBox_GotFocus"
+                        LostFocus="SearchBox_LostFocus"
                         PlaceholderText="Search through everything in LauncherX"
-                        QueryIcon="Find"
                         QuerySubmitted="SearchBox_QuerySubmitted"
                         SuggestionChosen="SearchBox_SuggestionChosen"
-                        TextChanged="SearchBox_TextChanged" />
+                        TextChanged="SearchBox_TextChanged">
+                        <AutoSuggestBox.QueryIcon>
+                            <!--  FONT-INDEPENDENT SEARCH ICON (user: the query icon could turn
+                                  into an unknown-character box after switching app fonts) drawn
+                                  with the pixel-snapped vector engine — pure geometry, no font.  -->
+                            <classes:SnappedIconElement Family="Search" FontSize="16" />
+                        </AutoSuggestBox.QueryIcon>
+                        <AutoSuggestBox.ItemTemplate>
+                            <DataTemplate x:DataType="classes:SearchResultItem">
+                                <!--  Larger rows (user request): 56px icon + 15px text so results read
+                                      clearly. The icon falls back to a themed FontIcon glyph for
+                                      groups (folder) and web links (globe) when Icon is null.  -->
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <Grid Width="56" Height="56" VerticalAlignment="Center">
+                                        <!--  Glyph fallback shown when the item has no bitmap icon  -->
+                                        <FontIcon
+                                            FontSize="44"
+                                            Foreground="{ThemeResource ApplicationForegroundThemeBrush}"
+                                            Glyph="&#xE8B7;"
+                                            Visibility="{x:Bind ShowGroupGlyph, Mode=OneTime}" />
+                                        <FontIcon
+                                            FontSize="44"
+                                            Foreground="{ThemeResource ApplicationForegroundThemeBrush}"
+                                            Glyph="&#xE774;"
+                                            Visibility="{x:Bind ShowWebGlyph, Mode=OneTime}" />
+                                        <Image
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Source="{x:Bind Icon, Mode=OneTime}"
+                                            Stretch="Uniform"
+                                            Width="54"
+                                            Height="54"
+                                            Visibility="{x:Bind ShowBitmapIcon, Mode=OneTime}" />
+                                    </Grid>
+                                    <!--  SEARCH MATCH HIGHLIGHT: a code-behind Loaded handler swaps in
+                                          the bold/accent Runs for the matched part of the label
+                                          (SearchResultItem.BuildHighlightedRuns).  -->
+                                    <TextBlock
+                                        MaxWidth="360"
+                                        TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="Center"
+                                        FontSize="15"
+                                        Text="{x:Bind Label, Mode=OneTime}"
+                                        Loaded="SearchResultLabel_Loaded" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </AutoSuggestBox.ItemTemplate>
+                    </AutoSuggestBox>
 
                     <Button
                         x:Name="SettingsButton"
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Width="35"
                         Height="35"
                         Margin="10,0,0,0"
@@ -106,7 +186,7 @@
 
                     <ToggleButton
                         x:Name="MultiSelectButton"
-                        Grid.Column="2"
+                        Grid.Column="3"
                         Width="35"
                         Height="35"
                         Margin="10,0,0,0"
@@ -127,10 +207,102 @@
                         </Viewbox>
                     </ToggleButton>
 
+                    <!--  Overflow menu: extra tools like removing duplicate shortcuts (Issue #33 feature 9)  -->
+                    <Button
+                        x:Name="MoreToolsButton"
+                        Grid.Column="4"
+                        Width="35"
+                        Height="35"
+                        Margin="10,0,0,0"
+                        Padding="6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Click="MoreToolsButton_Click"
+                        ToolTipService.ToolTip="More tools">
+                        <Viewbox
+                            Width="18"
+                            Height="18"
+                            Stretch="Uniform"
+                            StretchDirection="Both">
+                            <FontIcon Glyph="&#xE712;" />
+                        </Viewbox>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="Bottom">
+                                <MenuFlyoutItem
+                                    x:Name="AddSelectedToGroupMenuItem"
+                                    Click="AddSelectedToGroupMenuItem_Click"
+                                    Text="Add to group"
+                                    Visibility="Collapsed">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8F4;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator
+                                    x:Name="AddSelectedToGroupSeparator"
+                                    Visibility="Collapsed" />
+                                <MenuFlyoutItem
+                                    x:Name="UndoMenuItem"
+                                    Click="UndoMenuItem_Click"
+                                    Text="Undo (Ctrl+Z)">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE7A7;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem
+                                    x:Name="RedoMenuItem"
+                                    Click="RedoMenuItem_Click"
+                                    Text="Redo (Ctrl+Y)">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE7A6;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem
+                                    x:Name="RemoveDuplicatesMenuItem"
+                                    Click="RemoveDuplicatesMenuItem_Click"
+                                    Text="Remove duplicate shortcuts">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8C8;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+
+                                <!--  User requests #5 and #8  -->
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem
+                                    x:Name="AddGroupMenuItem"
+                                    Click="AddGroupMenuItem_Click"
+                                    Text="Add group">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8F4;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem
+                                    x:Name="SortGroupsMenuItem"
+                                    Click="SortGroupsMenuItem_Click"
+                                    Text="Sort groups by name">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8CB;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem
+                                    x:Name="RemoveEmptyGroupsMenuItem"
+                                    Click="RemoveEmptyGroupsMenuItem_Click"
+                                    Text="Remove empty groups">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+
                     <!--  Minimised add items button  -->
                     <DropDownButton
                         x:Name="AddAllDropdownButton"
-                        Grid.Column="3"
+                        Grid.Column="5"
                         Height="35"
                         Margin="10,0,0,0"
                         Padding="6"
@@ -140,20 +312,26 @@
                         VerticalContentAlignment="Center"
                         ToolTipService.ToolTip="Add item"
                         Visibility="Collapsed">
-                        <!--  Add Icon  -->
-                        <Viewbox
-                            Width="18"
-                            Height="18"
-                            Stretch="Uniform"
-                            StretchDirection="Both">
-                            <FontIcon Glyph="&#xE710;" />
-                        </Viewbox>
+                        <!--  Add Icon (user-supplied SVG design: rounded-capsule bars)  -->
+                        <classes:SnappedIconElement Family="Premium" FontSize="18" />
 
                         <DropDownButton.Flyout>
                             <MenuFlyout Placement="Bottom">
-                                <MenuFlyoutItem Click="AddFileBtn_Click" Text="Add a file" />
-                                <MenuFlyoutItem Click="AddFolderBtn_Click" Text="Add a folder" />
-                                <MenuFlyoutItem Click="AddWebsiteBtn_Click" Text="Add a website" />
+                                <MenuFlyoutItem Click="AddFileBtn_Click" Text="Add file">
+                                    <MenuFlyoutItem.Icon>
+                                        <classes:SnappedIconElement Family="Premium" FontSize="16" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="AddFolderBtn_Click" Text="Add folder">
+                                    <MenuFlyoutItem.Icon>
+                                        <classes:SnappedIconElement Family="Premium" FontSize="16" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="AddWebsiteBtn_Click" Text="Add website">
+                                    <MenuFlyoutItem.Icon>
+                                        <classes:SnappedIconElement Family="Premium" FontSize="16" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                             </MenuFlyout>
                         </DropDownButton.Flyout>
 
@@ -161,7 +339,7 @@
 
                     <Button
                         x:Name="CloseButton"
-                        Grid.Column="4"
+                        Grid.Column="6"
                         Width="35"
                         Height="35"
                         Margin="10,0,0,0"
@@ -173,31 +351,89 @@
                         Click="CloseButton_Click"
                         ToolTipService.ToolTip="Close LauncherX"
                         Visibility="Collapsed">
-                        <!--  Close Icon  -->
-                        <Viewbox
-                            Width="18"
-                            Height="18"
-                            Stretch="Uniform"
-                            StretchDirection="Both">
-                            <FontIcon Glyph="&#xE711;" />
-                        </Viewbox>
+                        <!--  Close Icon: a Glyph (E711) like the other header icons. The old
+                              VectorSnappedIcon "Cross" drew the "Plus" template with r = b-m, i.e.
+                              a fat white PLUS that read as a solid white square — that blob in the
+                              top-right corner of fullscreen mode was this button.  -->
+                        <FontIcon
+                            FontSize="14"
+                            Glyph="&#xE711;"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                     </Button>
                 </Grid>
 
-                <!--  Header Text + Buttons  -->
+                <!--  Header: Add buttons (left) + item/group count (right). Title text removed per user request.  -->
                 <Grid
                     x:Name="HeaderGrid"
+                    Grid.Row="1"
                     Height="32"
-                    Margin="0,62,0,0"
+                    Margin="0,8,0,0"
+                    Background="Transparent"
                     HorizontalAlignment="Stretch"
-                    VerticalAlignment="Top">
+                    VerticalAlignment="Top"
+                    DoubleTapped="HeaderDragArea_DoubleTapped"
+                    PointerPressed="HeaderDragArea_PointerPressed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="365" />
+                        <ColumnDefinition Width="auto" />
                     </Grid.ColumnDefinitions>
 
+                    <!--  Add item buttons moved to the left per user request  -->
+                    <StackPanel
+                        Grid.Column="0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Stretch"
+                        Orientation="Horizontal">
+                        <Button
+                            x:Name="AddFileBtn"
+                            Width="120"
+                            Height="32"
+                            Click="AddFileBtn_Click"
+                            Style="{ThemeResource AccentButtonStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <classes:VectorPlusIcon FontSize="14" />
+                                <TextBlock Margin="8,0,0,0" Text="Add file" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="AddFolderBtn"
+                            Width="135"
+                            Height="32"
+                            Margin="10,0,0,0"
+                            Click="AddFolderBtn_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <classes:VectorPlusIcon FontSize="14" />
+                                <TextBlock Margin="8,0,0,0" Text="Add folder" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="AddWebsiteBtn"
+                            Width="145"
+                            Height="32"
+                            Margin="10,0,0,0"
+                            Click="AddWebsiteBtn_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <classes:VectorPlusIcon FontSize="14" />
+                                <TextBlock Margin="8,0,0,0" Text="Add website" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!--  Item / group counts (Issue #33 feature 11) moved to the right per user request  -->
+                    <TextBlock
+                        x:Name="CountTextBlock"
+                        Grid.Column="1"
+                        Margin="10,0,0,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Opacity="0.7"
+                        Text="0 items ΓÇó 0 groups" />
+
+                    <!--  Header title text removed at user's request; kept (collapsed) so the code-behind binding stays valid  -->
                     <TextBlock
                         x:Name="HeaderTextBlock"
+                        Visibility="Collapsed"
                         Grid.Column="0"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Center"
@@ -206,34 +442,6 @@
                         Text="My files, folders, and websites"
                         TextTrimming="CharacterEllipsis"
                         TextWrapping="NoWrap" />
-
-                    <StackPanel
-                        Grid.Column="1"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Stretch"
-                        Orientation="Horizontal">
-                        <Button
-                            x:Name="AddFileBtn"
-                            Width="105"
-                            Height="32"
-                            Click="AddFileBtn_Click"
-                            Content="Add a file"
-                            Style="{ThemeResource AccentButtonStyle}" />
-                        <Button
-                            x:Name="AddFolderBtn"
-                            Width="110"
-                            Height="32"
-                            Margin="10,0,0,0"
-                            Click="AddFolderBtn_Click"
-                            Content="Add a folder" />
-                        <Button
-                            x:Name="AddWebsiteBtn"
-                            Width="120"
-                            Height="32"
-                            Margin="10,0,0,0"
-                            Click="AddWebsiteBtn_Click"
-                            Content="Add a website" />
-                    </StackPanel>
                 </Grid>
             </Grid>
 
@@ -247,14 +455,80 @@
 
                 <Grid.RowDefinitions>
                     <RowDefinition Height="auto" />
+                    <RowDefinition Height="auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+
+                <!--  Tab strip for multiple launcher pages (Issue #33 feature 3)  -->
+                <Grid Grid.Row="0" Margin="20,5,20,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ListView
+                        x:Name="TabListView"
+                        Grid.Column="0"
+                        SelectionChanged="TabListView_SelectionChanged"
+                        SelectionMode="Single">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemContainerStyle>
+                            <!--  PILL TABS (user request #12): the default ListViewItem container
+                                  paints the "ghost rectangle" (selection indicator + pointer-over
+                                  background) AROUND the pill. A bare ContentPresenter template
+                                  removes every trace of that rectangle — the pills themselves
+                                  (styled in StyleTabPills) are the only visible shape.  -->
+                            <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0,0,4,0" />
+                                <Setter Property="MinWidth" Value="0" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="IsTabStop" Value="False" />
+                                <Setter Property="UseSystemFocusVisuals" Value="False" />
+                                <Setter Property="FocusVisualPrimaryThickness" Value="0" />
+                                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListViewItem">
+                                            <ContentPresenter
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                Margin="{TemplateBinding Padding}" />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                    </ListView>
+
+                    <Button
+                        x:Name="AddTabButton"
+                        Grid.Column="1"
+                        Width="35"
+                        Height="35"
+                        Margin="8,0,0,0"
+                        Padding="6"
+                        VerticalAlignment="Center"
+                        Click="AddTabButton_Click"
+                        ToolTipService.ToolTip="Add a new tab">
+                        <classes:SnappedIconElement Family="Premium" FontSize="16" />
+                    </Button>
+                </Grid>
 
                 <!--  IsOpen=False will still reserve space for the margins of the InfoBar, so we must adjust the margins of the other elements to account for that  -->
                 <InfoBar
                     x:Name="UpdateInfoBar"
                     Title="Update available"
-                    Grid.Row="0"
+                    Grid.Row="1"
                     Margin="20,10,20,0"
                     IsOpen="False"
                     Message="To download it, click the &quot;Get update&quot; button."
@@ -271,7 +545,7 @@
 
                 <StackPanel
                     x:Name="EmptyNotice"
-                    Grid.Row="1"
+                    Grid.Row="2"
                     MinHeight="55"
                     MaxWidth="400"
                     Margin="0,-10,0,20"
@@ -300,27 +574,97 @@
                         TextWrapping="Wrap" />
                 </StackPanel>
 
+                <!--  FIRST-ROW TOP GAP (user: the vertical breathing room between card rows
+                      exists BELOW every row, so the first row sat flush against the toolbar and
+                      its top hairline edge was hard to see. Half of the 8px inter-row gap
+                      (cellH = boxHeight + 8) is added here as top padding so the first row's
+                      top edge reads clearly. Width-affecting values stay untouched —
+                      LayoutGroupBoxes divides only the horizontal viewport.  -->
                 <GridView
                     x:Name="ItemsGridView"
-                    Grid.Row="1"
-                    Margin="20,10,20,20"
-                    HorizontalAlignment="Center"
+                    Grid.Row="2"
+                    Margin="16,10,16,20"
+                    Padding="0,4,12,0"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    ContainerContentChanging="ItemsGridView_ContainerContentChanging"
+                    SizeChanged="ItemsGridView_SizeChanged"
+                    SelectionChanged="ItemsGridView_SelectionChanged"
+                    PointerMoved="ItemsGridView_PointerMoved"
+                    PointerExited="ItemsGridView_PointerExited"
+                    HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
                     x:FieldModifier="public"
-                    AllowDrop="True"
                     CanDragItems="True"
                     CanReorderItems="True"
+                    AllowDrop="True"
+                    DragOver="ItemsGridView_DragOver"
+                    Drop="ItemsGridView_Drop"
                     DragItemsCompleted="ItemsGridView_DragItemsCompleted"
                     DragItemsStarting="ItemsGridView_DragItemsStarting"
-                    IsItemClickEnabled="True"
+                    IsItemClickEnabled="False"
                     RightTapped="ItemsGridView_RightTapped"
                     SelectionMode="Single">
                     <GridView.ItemContainerStyle>
                         <Style BasedOn="{StaticResource DefaultGridViewItemStyle}" TargetType="GridViewItem">
-                            <!--  Set a background property for GridViewItem for drag and drop events to work properly  -->
                             <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="CornerRadius" Value="12" />
+                            <Setter Property="IsTabStop" Value="False" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="UseSystemFocusVisuals" Value="False" />
+                            <Setter Property="FocusVisualPrimaryBrush" Value="Transparent" />
+                            <Setter Property="FocusVisualSecondaryBrush" Value="Transparent" />
+                            <Setter Property="FocusVisualPrimaryThickness" Value="0" />
+                            <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="GridViewItem">
+                                        <Grid>
+                                            <ContentPresenter
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
                         </Style>
                     </GridView.ItemContainerStyle>
+
+                    <!--  DYNAMIC REORDER (user: while dragging, the neighbours must MOVE OUT OF
+                          THE WAY live so the user sees where the item will land):
+                          RepositionThemeTransition animates every neighbour card to its new slot
+                          as the drag crosses cells. Drag visuals are split: a SINGLE dragged
+                          card uses the standard OS visual (DragUIOverride in
+                          ItemsGridView_DragOver) with the origin dimmed to 0.7 — no duplicate
+                          copy, no extra shadow; a MULTI-select batch shows one stacked
+                          composite bitmap (snapshots offset right/down + count badge).
+                          IsStaggeringEnabled=False keeps all cards moving together (no cascade).  -->
+                    <GridView.ItemContainerTransitions>
+                        <!-- ANIMATION REDESIGN: intentionally EMPTY — slot changes are driven
+                             by the composition engine (MainWindow.ReorderAnimations.cs:
+                             ReorderAnimator), which glides cards with an overshoot ease and a
+                             per-index stagger. Keeping the collection empty also suppresses the
+                             default add/delete theme transitions, which would double-animate
+                             against AnimateCardsIn on tab switches and reloads. -->
+                        <TransitionCollection>
+                        </TransitionCollection>
+                    </GridView.ItemContainerTransitions>
+
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <!--  Stretched: the wrap grid must ALWAYS fill the GridView viewport so
+                                its ActualWidth tracks the real window width (LayoutGroupBoxes reads
+                                it to size the cells). "Center" made the panel size to its content
+                                (N columns x cell), so after a resize/maximise the panel kept the old
+                                width and the cards were never re-divided into the new space. The
+                                cards themselves are centered inside their cells via the container
+                                style, and cells are computed to divide the viewport exactly.  -->
+                            <ItemsWrapGrid x:Name="ItemsWrapGrid" Orientation="Horizontal" HorizontalAlignment="Stretch" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
 
                     <FlyoutBase.AttachedFlyout>
                         <!--  Separate right click menu for batch removal/addition of items  -->
@@ -335,6 +679,15 @@
                             </MenuFlyoutItem>
 
                             <MenuFlyoutItem
+                                x:Name="GroupMenuAddToFolderOption"
+                                Click="GroupMenuAddToFolderOption_Click"
+                                Text="Add to folder">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8F4;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+
+                            <MenuFlyoutItem
                                 x:Name="GroupMenuRemoveOption"
                                 Click="GroupMenuRemoveOption_Click"
                                 Icon="Delete"
@@ -344,6 +697,52 @@
                 </GridView>
             </Grid>
         </Grid>
+
+        <!--  GLOBAL HOVER HALO CANVAS: top-level overlay sitting ABOVE the entire content
+              tree. It is a separate top-level Grid child so it does NOT participate in
+              the content Grid's layout pass, and it does NOT belong to any GridViewItem
+              visual tree, so WinUI 3 chrome (focus rectangle, pointer-over background)
+              on GridViewItem containers cannot paint over or under it. Positioned and
+              sized in code by MainWindow.MainWindowHoverHalo_Update().  -->
+        <Grid
+            x:Name="HoverHaloLayer"
+            IsHitTestVisible="False"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch">
+            <Canvas
+                x:Name="HoverHaloCanvas"
+                IsHitTestVisible="False">
+                <Border
+                    x:Name="MainWindowHoverHalo"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="12"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+            </Canvas>
+
+            <!--  DRAG DECK HOST: the animated drag deck lives HERE, in the window's own content
+                  tree, instead of a Popup. A Popup positions itself in SCREEN coordinates, so a
+                  deck translated by content coordinates could be drawn away from the cursor (the
+                  "the icon sticks in the top-left corner" report). Hosting it in the content tree
+                  makes its coordinate space identical to the one every hit-test uses.  -->
+            <Canvas
+                x:Name="GhostHost"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch" />
+        </Grid>
+
+        <!--  WINDOW DRAG ZONE (user request #8/#7: dragging must work at the very top strip —
+              from the search box upward). Declared as the window's titlebar region via
+              SetTitleBar; LAST top-level child so it wins the hit-test in the strip. The
+              search/settings row starts at y=48 so a 48px strip never covers it.  -->
+        <Grid
+            x:Name="DragZone"
+            Height="48"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Stretch"
+            Background="Transparent" />
 
         <!--  Drag Drop interface for users to drop their files onto. Create the overlay using a ContentDialog, then making its background transparent  -->
         <Grid
@@ -379,7 +778,10 @@
             </StackPanel>
         </Grid>
 
-        <!--  Loading dialog that appears when LauncherX is loading items on startup  -->
+        <!--  Loading dialog that appears when LauncherX is loading items on startup.
+              SKELETON SHIMMER (beautification): instead of a plain ProgressRing the user sees
+              ghost cards pulsing — reads as "your cards are materialising" rather than a
+              spinner. The code-behind fills LoadingShimmerHost with ghost cards.  -->
         <Grid
             x:Name="LoadingDialog"
             HorizontalAlignment="Stretch"
@@ -388,46 +790,188 @@
             Visibility="Collapsed">
 
             <Border
-                Width="420"
-                Height="120"
+                Width="520"
+                Height="200"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}"
-                CornerRadius="{ThemeResource ControlCornerRadius}">
+                CornerRadius="12">
 
                 <StackPanel
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Orientation="Horizontal">
-
-                    <ProgressRing
-                        Width="45"
-                        Height="45"
-                        IsIndeterminate="True" />
+                    Orientation="Vertical">
 
                     <StackPanel
-                        Margin="20,0,0,0"
-                        VerticalAlignment="Center"
-                        Orientation="Vertical">
+                        HorizontalAlignment="Center"
+                        Orientation="Horizontal">
+                        <ProgressRing
+                            Width="28"
+                            Height="28"
+                            IsIndeterminate="True" />
                         <TextBlock
-                            HorizontalAlignment="Center"
+                            Margin="12,0,0,0"
                             VerticalAlignment="Center"
-                            FontSize="18"
+                            FontSize="15"
                             FontWeight="Bold"
                             Text="Loading your items, please wait..."
                             TextAlignment="Center" />
-
-                        <TextBlock
-                            Margin="0,10,0,0"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontSize="14"
-                            FontWeight="Normal"
-                            Text="Please do not close LauncherX."
-                            TextAlignment="Center" />
                     </StackPanel>
+
+                    <!--  Ghost cards pulse via the code-behind shimmer timer  -->
+                    <StackPanel
+                        x:Name="LoadingShimmerHost"
+                        Margin="0,18,0,0"
+                        HorizontalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="10" />
+
+                    <TextBlock
+                        Margin="0,14,0,0"
+                        HorizontalAlignment="Center"
+                        FontSize="12"
+                        Opacity="0.7"
+                        Text="Please do not close LauncherX."
+                        TextAlignment="Center" />
                 </StackPanel>
             </Border>
+        </Grid>
+
+        <!--  MODAL SCRIM (feature 2: mouse wheel over the main window scrolls the item grid
+              while the Settings window is open). Transparent hit-testable overlay that eats
+              pointer presses (keeps Settings modal) but forwards wheel deltas to the main
+              ItemsGridView's internal ScrollViewer. Visibility driven by SettingsButton_Click /
+              the settings window's Closed handler.  -->
+        <Border
+            x:Name="ModalScrim"
+            Background="Transparent"
+            PointerPressed="ModalScrim_PointerPressed"
+            PointerWheelChanged="ModalScrim_PointerWheelChanged"
+            Visibility="Collapsed" />
+
+        <!--  ================= IN-APP FOLDER BROWSER (user request: Linked folders) =================
+              Opens over the whole content area when the user clicks an "app folder link" tile.
+              Shows the REAL folder's contents; open/rename/copy/cut/paste/delete/new-folder all
+              operate on the real folder. Back walks the visit history (back past the linked
+              root returns to the launcher), Forward re-visits, Up goes to the parent folder.
+              Closing returns to the main launcher grid.  -->
+        <Grid
+            x:Name="FolderBrowserHost"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+            Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!--  Browser toolbar  -->
+            <Grid Grid.Row="0" Margin="12,10,12,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="BrowserBackButton" Grid.Column="0" Width="36" Height="36" Padding="0"
+                        Click="BrowserBackButton_Click" ToolTipService.ToolTip="Back (Back at the linked root returns to LauncherX)">
+                    <FontIcon FontSize="14" Glyph="&#xE72B;" />
+                </Button>
+                <Button x:Name="BrowserForwardButton" Grid.Column="1" Width="36" Height="36" Padding="0" Margin="6,0,0,0"
+                        Click="BrowserForwardButton_Click" ToolTipService.ToolTip="Forward">
+                    <FontIcon FontSize="14" Glyph="&#xE72A;" />
+                </Button>
+                <Button x:Name="BrowserUpButton" Grid.Column="2" Width="36" Height="36" Padding="0" Margin="6,0,0,0"
+                        Click="BrowserUpButton_Click" ToolTipService.ToolTip="Up one folder">
+                    <FontIcon FontSize="14" Glyph="&#xE74A;" />
+                </Button>
+
+                <Border Grid.Column="3" Margin="10,0,10,0" Padding="10,6,10,6"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1" CornerRadius="6">
+                    <TextBlock x:Name="BrowserPathTextBlock" VerticalAlignment="Center" FontSize="12"
+                               TextTrimming="CharacterEllipsis" Text="" />
+                </Border>
+
+                <Button x:Name="BrowserNewFolderButton" Grid.Column="4" Height="36" Padding="12,0,12,0"
+                        Click="BrowserNewFolderButton_Click" ToolTipService.ToolTip="New folder">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE8F4;" />
+                        <TextBlock Text="New folder" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BrowserPasteButton" Grid.Column="5" Height="36" Padding="12,0,12,0" Margin="6,0,0,0"
+                        Click="BrowserPasteButton_Click" ToolTipService.ToolTip="Paste copied/cut items here">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE77F;" />
+                        <TextBlock Text="Paste" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BrowserOpenExplorerButton" Grid.Column="6" Height="36" Padding="12,0,12,0" Margin="6,0,0,0"
+                        Click="BrowserOpenExplorerButton_Click" ToolTipService.ToolTip="Open this folder in File Explorer">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE838;" />
+                        <TextBlock Text="In Explorer" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BrowserCloseButton" Grid.Column="7" Width="36" Height="36" Padding="0" Margin="6,0,0,0"
+                        Click="BrowserCloseButton_Click" Style="{ThemeResource AccentButtonStyle}"
+                        ToolTipService.ToolTip="Close the folder browser and return to LauncherX">
+                    <FontIcon FontSize="14" Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+
+            <!--  Folder contents  -->
+            <ListView
+                x:Name="FolderBrowserGridView"
+                Grid.Row="1"
+                Margin="16,0,16,16"
+                SelectionMode="Single"
+                IsItemClickEnabled="False"
+                RightTapped="FolderBrowserList_RightTapped"
+                ContextRequested="FolderBrowserList_ContextRequested"
+                DoubleTapped="FolderBrowserList_DoubleTapped">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="MinHeight" Value="44" />
+                        <Setter Property="Padding" Value="8,2,8,2" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="app:FolderBrowserEntry">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="36" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Image Grid.Column="0" Width="30" Height="30" Source="{x:Bind Icon, Mode=OneWay}" />
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13"
+                                       Text="{x:Bind Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!--  Empty-folder notice  -->
+            <StackPanel
+                x:Name="BrowserEmptyNotice"
+                Grid.Row="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Orientation="Vertical"
+                Visibility="Collapsed">
+                <FontIcon HorizontalAlignment="Center" FontSize="34" Glyph="&#xE8B7;" Opacity="0.7" />
+                <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" FontSize="14" Opacity="0.7"
+                           Text="This folder is empty." />
+            </StackPanel>
         </Grid>
     </Grid>
 </winex:WindowEx>

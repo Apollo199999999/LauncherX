@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:LauncherXWinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Foreground="{StaticResource TextOnAccentFillColorPrimaryBrush}"
     mc:Ignorable="d">
 
     <Grid
@@ -15,10 +16,16 @@
         Padding="10"
         Background="{StaticResource AccentFillColorDefaultBrush}"
         CornerRadius="{StaticResource ControlCornerRadius}">
-        <TextBlock
-            x:Name="KeyTextBlock"
+        <!--  Key label content is built in code-behind (UpdateKeyVisual): every "+" in a   -->
+        <!--  label is drawn as a font-independent vector glyph (some chosen app fonts      -->
+        <!--  lack the plus character, which then showed as an unknown-character box);      -->
+        <!--  everything else stays as normal text. The UserControl-level Foreground above  -->
+        <!--  is inherited by the generated TextBlocks.                                     -->
+        <StackPanel
+            x:Name="KeyContentPanel"
             HorizontalAlignment="Center"
-            FontWeight="Bold"
-            Foreground="{StaticResource TextOnAccentFillColorPrimaryBrush}" />
+            VerticalAlignment="Center"
+            Orientation="Horizontal"
+            Spacing="1" />
     </Grid>
 </UserControl>

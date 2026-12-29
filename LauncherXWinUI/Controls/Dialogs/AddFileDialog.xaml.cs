@@ -21,6 +21,12 @@ namespace LauncherXWinUI.Controls.Dialogs
         public AddFileDialog()
         {
             this.InitializeComponent();
+
+            // DP property metadata defaults are SHARED across all instances of the type, so the
+            // list must be created per-instance (the shared default used to be mutated via
+            // AddedFiles.Clear(), leaking items between dialogs). Also register with the correct
+            // property type — it was previously registered as typeof(string).
+            SetValue(AddedFilesProperty, new List<AddFileDialogListViewItem>());
         }
 
         /// <summary>
@@ -34,9 +40,9 @@ namespace LauncherXWinUI.Controls.Dialogs
 
         DependencyProperty AddedFilesProperty = DependencyProperty.Register(
             nameof(AddedFiles),
-            typeof(string),
+            typeof(List<AddFileDialogListViewItem>),
             typeof(AddFileDialog),
-            new PropertyMetadata(new List<AddFileDialogListViewItem>()));
+            new PropertyMetadata(null));
 
         // Event handlers
         private async void PickAFileButton_Click(object sender, RoutedEventArgs e)
@@ -61,7 +67,7 @@ namespace LauncherXWinUI.Controls.Dialogs
                     // Manually configure the AddFileDialogListViewItem without using StorageFile
                     AddFileDialogListViewItem addFileDialogListViewItem = new AddFileDialogListViewItem();
                     addFileDialogListViewItem.ExecutingPath = filePath;
-                    addFileDialogListViewItem.DisplayText = Path.GetFileName(filePath);
+                    addFileDialogListViewItem.DisplayText = UserSettingsClass.GetDisplayName(Path.GetFileName(filePath));
                     SelectedFilesListView.Items.Add(addFileDialogListViewItem);
 
                     // Get the thumbnail of the file using IconHelpers, which will automatically select the most optimal method

@@ -18,6 +18,7 @@
 
         <Image
             x:Name="IconElement"
+            x:FieldModifier="public"
             Grid.Column="0"
             Width="16"
             Height="16"
@@ -26,6 +27,7 @@
 
         <TextBlock
             x:Name="TitleElement"
+            x:FieldModifier="public"
             Grid.Column="1"
             VerticalAlignment="Center"
             Style="{ThemeResource CaptionTextBlockStyle}" />

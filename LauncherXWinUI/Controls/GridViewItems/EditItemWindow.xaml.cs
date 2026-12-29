@@ -17,9 +17,28 @@ namespace LauncherXWinUI.Controls.GridViewItems
         // Variables to store the original DecodeWidth in the EditDialogImage
         public int OriginalDecodeWidth = 0;
 
+        // The exact BitmapImage instance whose DecodePixelWidth we changed. It is the SHARED
+        // cached icon object (IconHelpers.MemoryCache), so the change must be undone on window
+        // close (not only from the Close button — Save closes the window directly).
+        private BitmapImage _decodedIcon;
+
         public EditItemWindow()
         {
             this.InitializeComponent();
+            this.Closed += (s, e) => RestoreIconDecode();
+        }
+
+        private void RestoreIconDecode()
+        {
+            try
+            {
+                if (_decodedIcon != null)
+                {
+                    _decodedIcon.DecodePixelWidth = OriginalDecodeWidth;
+                    _decodedIcon = null;
+                }
+            }
+            catch { }
         }
 
         // Event Handlers
@@ -38,17 +57,23 @@ namespace LauncherXWinUI.Controls.GridViewItems
             // Disable maximise
             UIFunctionsClass.PreventWindowMaximise(this);
 
-            // Properly set the decode pixel width and height of the icon rendered
+            // Properly set the decode pixel width and height of the icon rendered.
+            // Null-guarded: a linked-folder tile whose folder is missing loads with no image
+            // source, and dereferencing it here crashed the Loaded handler.
             BitmapImage ItemIcon = EditDialogImage.Source as BitmapImage;
+            if (ItemIcon == null) return;
+            _decodedIcon = ItemIcon;
             OriginalDecodeWidth = ItemIcon.DecodePixelWidth;
-            ItemIcon.DecodePixelWidth = (int)EditDialogImage.Width * 2;
+            if (!double.IsNaN(EditDialogImage.Width) && EditDialogImage.Width > 0)
+            {
+                ItemIcon.DecodePixelWidth = (int)EditDialogImage.Width * 2;
+            }
         }
 
         private void CloseBtn_Click(object sender, RoutedEventArgs e)
         {
             // Reset DecodePixelWidth and DecodePixelHeight of the BitmapImage in the EditDialogImage control - otherwise things will look weird in the main items grid
-            BitmapImage ItemIcon = EditDialogImage.Source as BitmapImage;
-            ItemIcon.DecodePixelWidth = OriginalDecodeWidth;
+            RestoreIconDecode();
             this.Close();
         }
     }

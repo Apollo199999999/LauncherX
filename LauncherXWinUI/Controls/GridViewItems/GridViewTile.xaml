@@ -11,8 +11,14 @@
     IsRightTapEnabled="True"
     PointerPressed="GridViewTileControl_PointerPressed"
     PointerReleased="GridViewTileControl_PointerReleased"
+    PointerMoved="GridViewTileControl_PointerMoved"
+    PointerEntered="GridViewTileControl_PointerEntered"
+    PointerExited="GridViewTileControl_PointerExitedRoot"
+    PointerCaptureLost="GridViewTileControl_PointerCaptureLost"
     RightTapped="GridViewTileControl_RightTapped"
+    ContextRequested="GridViewTileControl_ContextRequested"
     Tapped="GridViewTileControl_Tapped"
+    DoubleTapped="GridViewTileControl_DoubleTapped"
     mc:Ignorable="d">
     <FlyoutBase.AttachedFlyout>
         <MenuFlyout x:Name="CreateGroupFlyout">
@@ -23,7 +29,7 @@
     <Border
         x:Name="ControlBorder"
         AllowDrop="True"
-        BorderThickness="2,2,2,3"
+        BorderThickness="0"
         CornerRadius="{ThemeResource ControlCornerRadius}">
         <Grid
             x:Name="TilePanel"
@@ -31,8 +37,10 @@
             VerticalAlignment="Stretch"
             AllowDrop="True">
             <Grid.RowDefinitions>
-                <RowDefinition Height="5*" />
-                <RowDefinition Height="2*" />
+                <!--  ICON * / LABEL Auto: the label strip takes exactly the height its (scaled) font
+                      needs and the icon gets all the remaining box — see ApplyIconScale.  -->
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid
@@ -56,7 +64,27 @@
                 VerticalAlignment="Center"
                 AllowDrop="True"
                 TextAlignment="Center"
+                TextWrapping="Wrap"
+                MaxLines="2"
                 TextTrimming="CharacterEllipsis" />
+
+            <!--  GLASS HOVER HALO: used only by the GROUP DIALOG. The MAIN WINDOW has its own
+                  single MainWindow-level overlay (MainWindowHoverHalo in MainWindow.xaml)
+                  so that WinUI 3 chrome (focus rectangle, pointer-over background) cannot
+                  paint over or under it. This tile-level Border still lives here because
+                  the dialog needs it and removing it would break the dialog hover effect.  -->
+            <!--  GLASS HOVER HALO: USED ONLY BY THE GROUP DIALOG. The MAIN WINDOW has its own
+                  single MainWindow-level overlay (MainWindowHoverHalo in MainWindow.xaml)
+                  that follows the pointer over both regular tiles and group cards.  -->
+            <Border
+                x:Name="HoverHalo"
+                Grid.RowSpan="2"
+                Background="Transparent"
+                BorderThickness="0"
+                CornerRadius="12"
+                IsHitTestVisible="False"
+                Opacity="1"
+                Visibility="Collapsed" />
 
             <!--  Right click menu  -->
             <FlyoutBase.AttachedFlyout>
@@ -114,8 +142,22 @@
                         Click="MenuEditOption_Click"
                         Icon="Edit"
                         Text="Edit item" />
+
+                    <!--  ABOUT (user request): replaces the old hover tooltip — shows the item's
+                          details (name, type, location, arguments, usage) in a dialog.  -->
+                    <MenuFlyoutItem
+                        x:Name="MenuAboutOption"
+                        Click="MenuAboutOption_Click"
+                        Text="About">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE946;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+
+                    <!--  NOTE: no trailing MenuFlyoutSeparator here — the old trailing separator
+                          rendered a stray line at the very bottom of the menu and looked like
+                          the menu was "cut off" (user report).  -->
                 </MenuFlyout>
-            </FlyoutBase.AttachedFlyout>
-        </Grid>
+            </FlyoutBase.AttachedFlyout>        </Grid>
     </Border>
 </UserControl>

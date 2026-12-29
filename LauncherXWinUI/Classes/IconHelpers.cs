@@ -1,10 +1,11 @@
-﻿using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Windows.Storage;
@@ -32,6 +33,83 @@ namespace LauncherXWinUI.Classes
                                                             .SelectMany(e => e.Split(';'))
                                                             .Select(e => e.Replace("*", "").ToLower())
                                                             .ToList();
+
+        // ICON DISK CACHE (Issue #33/2 performance) --------------------------------------------
+        // Extracting shell icons for every item on every launch is the main cause of slow loading
+        // when there are many items. We cache each extracted icon as a PNG on disk keyed by a hash
+        // of the source path, and reuse it on subsequent launches.
+
+        /// <summary>
+        /// Directory where cached icon PNGs are stored.
+        /// </summary>
+        public static string IconCacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "LauncherX", "IconCache");
+
+        private static string GetCacheFilePath(string key)
+        {
+            using (SHA1 sha = SHA1.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(key));
+                string name = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+                return Path.Combine(IconCacheDir, name + ".png");
+            }
+        }
+
+        /// <summary>
+        /// Loads a cached icon PNG for the given key if present. Returns null on miss.
+        /// </summary>
+        private static BitmapImage TryLoadCachedIcon(string key)
+        {
+            try
+            {
+                if (TryGetMemoryIcon(key, out BitmapImage inMemory) != null) return inMemory;
+                string cachePath = GetCacheFilePath(key);
+                if (File.Exists(cachePath))
+                {
+                    BitmapImage bmp = new BitmapImage();
+                    // Decode at tile size: a 256px jumbo icon decoded at full size costs 4x the
+                    // memory of the ~96px the card draws, and every cached icon is kept alive.
+                    bmp.DecodePixelWidth = 128;
+                    bmp.UriSource = new Uri(cachePath, UriKind.Absolute);
+                    RememberIcon(key, bmp);
+                    return bmp;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        /// <summary>
+        /// Saves a GDI bitmap to the icon cache as a PNG under the given key.
+        /// </summary>
+        private static void SaveIconToCache(string key, System.Drawing.Bitmap bitmap)
+        {
+            try
+            {
+                Directory.CreateDirectory(IconCacheDir);
+                string cachePath = GetCacheFilePath(key);
+                bitmap.Save(cachePath, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Clears every cached icon so they are re-extracted next time (Issue #33: "re-cache" button).
+        /// </summary>
+        public static void ClearIconCache()
+        {
+            try { MemoryCache.Clear(); } catch { }
+            try
+            {
+                if (Directory.Exists(IconCacheDir))
+                {
+                    Directory.Delete(IconCacheDir, true);
+                }
+                Directory.CreateDirectory(IconCacheDir);
+            }
+            catch { }
+        }
 
         // The following 2 functions are modified from WinLaunch
         // The problem is this - when a file does not have a 256x256 icon,
@@ -127,7 +205,15 @@ namespace LauncherXWinUI.Classes
             BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, inMemoryRandomAccessStream);
             Stream pixelStream = writableBitmap.PixelBuffer.AsStream();
             byte[] pixels = new byte[pixelStream.Length];
-            await pixelStream.ReadAsync(pixels, 0, pixels.Length);
+            // CA2022: Stream.ReadAsync may return fewer bytes than requested even on a
+            // MemoryStream over a complete buffer — loop until the buffer is actually full.
+            int totalRead = 0;
+            while (totalRead < pixels.Length)
+            {
+                int read = await pixelStream.ReadAsync(pixels.AsMemory(totalRead));
+                if (read <= 0) break; // stream exhausted defensively
+                totalRead += read;
+            }
             encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, (uint)writableBitmap.PixelWidth, (uint)writableBitmap.PixelHeight, 96.0, 96.0, pixels);
             await encoder.FlushAsync();
             BitmapImage bitmapImage = new BitmapImage();
@@ -137,13 +223,58 @@ namespace LauncherXWinUI.Classes
         }
 
         /// <summary>
+        /// IN-MEMORY ICON CACHE (performance pass).
+        ///
+        /// The disk cache below still re-created a fresh <c>BitmapImage</c>, re-hashed the path
+        /// and hit the filesystem for EVERY tile on every load, tab switch and linked-folder
+        /// refresh. Most of a launcher's reloads happen in one session, so the cheapest possible
+        /// win is to hand back the SAME <c>BitmapImage</c> instance for the same key.
+        ///
+        /// A <c>BitmapImage</c> with a UriSource is decoded lazily and is safe to share between
+        /// several <c>Image</c> controls (WinUI allows one ImageSource per property, not per
+        /// control), so no copies are needed.
+        /// </summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, BitmapImage> MemoryCache =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, BitmapImage>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Number of icons currently held in memory (diagnostics only).</summary>
+        public static int MemoryCacheCount => MemoryCache.Count;
+
+        private static BitmapImage TryGetMemoryIcon(string key, out BitmapImage icon)
+        {
+            icon = null;
+            if (string.IsNullOrEmpty(key)) return null;
+            return MemoryCache.TryGetValue(key, out icon) ? icon : null;
+        }
+
+        private static void RememberIcon(string key, BitmapImage icon)
+        {
+            if (icon == null || string.IsNullOrEmpty(key)) return;
+            // Bounded: an unbounded dictionary of decoded bitmaps is a leak in a long session
+            // (linked folders can rotate thousands of paths). Clearing wholesale is cheap and
+            // the disk cache still backs every entry.
+            if (MemoryCache.Count > 800) MemoryCache.Clear();
+            MemoryCache[key] = icon;
+        }
+
+        /// <summary>
         /// Method to get the icon of a website
         /// </summary>
         /// <param name="websiteUrl">URL of the website</param>
         /// <returns></returns>
         public static BitmapImage GetWebsiteIcon(string websiteUrl)
         {
-            // Get the icon of the website, using Google's favicon service
+            string key = "__web__" + websiteUrl;
+            BitmapImage inMemory = TryGetMemoryIcon(key, out BitmapImage remembered);
+            if (inMemory != null) return remembered;
+
+            // OFFLINE-FIRST: every launch used to hit Google's favicon service once per website
+            // item (extra latency, mobile data, and a placeholder whenever the network was down).
+            // The first successful download is written to the icon cache, so later launches never
+            // touch the network.
+            BitmapImage diskCached = TryLoadCachedIcon(key);
+            if (diskCached != null) return diskCached;
+
             BitmapImage websiteIcon = new BitmapImage();
 
             // Fallback icon
@@ -156,7 +287,33 @@ namespace LauncherXWinUI.Classes
             Uri iconUri = new Uri("https://www.google.com/s2/favicons?sz=128&domain_url=" + websiteUrl, UriKind.Absolute);
             websiteIcon.UriSource = iconUri;
 
+            RememberIcon(key, websiteIcon);
+            _ = CacheWebsiteIconAsync(key, iconUri);
             return websiteIcon;
+        }
+
+        /// <summary>Persists a website favicon to the icon cache (fire-and-forget, never throws).</summary>
+        private static async Task CacheWebsiteIconAsync(string key, Uri iconUri)
+        {
+            try
+            {
+                using (System.Net.Http.HttpClient http = new System.Net.Http.HttpClient
+                {
+                    Timeout = TimeSpan.FromSeconds(8)
+                })
+                {
+                    byte[] bytes = await http.GetByteArrayAsync(iconUri).ConfigureAwait(false);
+                    // Google answers with a tiny default globe when it has nothing: keep that too,
+                    // it is still better than a network round trip on every launch.
+                    if (bytes == null || bytes.Length < 128) return;
+                    Directory.CreateDirectory(IconCacheDir);
+                    string cachePath = GetCacheFilePath(key);
+                    string tempPath = cachePath + ".tmp";
+                    File.WriteAllBytes(tempPath, bytes);
+                    File.Move(tempPath, cachePath, true);
+                }
+            }
+            catch { }
         }
 
         /// <summary>
@@ -166,35 +323,72 @@ namespace LauncherXWinUI.Classes
         /// <param name="isDirectory">Whether the path belongs to a folder</param>
         private async static Task<BitmapImage> GetPathIconWin32(string path, bool isDirectory)
         {
-            IntPtr hIcon;
-
-            if (isDirectory)
+            // Check the disk cache first (Issue #33/2). Folders share one generic icon so we key
+            // directories by a constant; files are keyed by their full path.
+            string cacheKey = isDirectory ? "__folder__" + path : path;
+            BitmapImage cached = TryLoadCachedIcon(cacheKey);
+            if (cached != null)
             {
-                hIcon = Shell32.GetJumboIcon(Shell32.GetFolderIconIndex(path));
-            }
-            else
-            {
-                hIcon = Shell32.GetJumboIcon(Shell32.GetFileIconIndex(path));
+                return cached;
             }
 
-            System.Drawing.Icon ico = (System.Drawing.Icon)System.Drawing.Icon.FromHandle(hIcon).Clone();
-            System.Drawing.Bitmap bitmapIcon = ico.ToBitmap();
-            ico.Dispose();
+            IntPtr hIcon = IntPtr.Zero;
+            System.Drawing.Bitmap bitmapIcon = null;
 
-            // For some files, the 256x256 icon may not be available, and we need to account for that to prevent this bug: https://github.com/Apollo199999999/LauncherX/issues/14
-            if (IsScaledDown(bitmapIcon))
+            try
             {
-                bitmapIcon = ResizeJumbo(bitmapIcon, new System.Drawing.Size(200, 200));
+                if (isDirectory)
+                {
+                    hIcon = Shell32.GetJumboIcon(Shell32.GetFolderIconIndex(path));
+                }
+                else
+                {
+                    hIcon = Shell32.GetJumboIcon(Shell32.GetFileIconIndex(path));
+                }
+
+                if (hIcon == IntPtr.Zero)
+                {
+                    // Icon extraction failed — return a placeholder-free null rather than
+                    // dereferencing an invalid handle.
+                    return null;
+                }
+
+                System.Drawing.Icon ico = (System.Drawing.Icon)System.Drawing.Icon.FromHandle(hIcon).Clone();
+                bitmapIcon = ico.ToBitmap();
+                ico.Dispose();
+
+                // For some files, the 256x256 icon may not be available, and we need to account for that to prevent this bug: https://github.com/Apollo199999999/LauncherX/issues/14
+                if (IsScaledDown(bitmapIcon))
+                {
+                    // Dispose the original oversized bitmap — replacing the reference used to
+                    // leak one GDI Bitmap per affected item on every launch.
+                    System.Drawing.Bitmap resized = ResizeJumbo(bitmapIcon, new System.Drawing.Size(200, 200));
+                    bitmapIcon.Dispose();
+                    bitmapIcon = resized;
+                }
+
+                // Persist to the disk cache for fast subsequent launches
+                SaveIconToCache(cacheKey, bitmapIcon);
+
+                // Convert Bitmap to BitmapImage
+                BitmapImage fileIcon = await GetWinUI3BitmapSourceFromGdiBitmap(bitmapIcon);
+                RememberIcon(cacheKey, fileIcon);
+
+                return fileIcon;
             }
-
-            // Convert Bitmap to BitmapImage
-            BitmapImage fileIcon = await GetWinUI3BitmapSourceFromGdiBitmap(bitmapIcon);
-
-            // Clean up
-            Shell32.DestroyIcon(hIcon);
-            bitmapIcon.Dispose();
-
-            return fileIcon;
+            finally
+            {
+                // Clean up even if extraction/conversion throws, so handles can't leak on the
+                // error path (previously DestroyIcon/Dispose only ran on the success path).
+                if (hIcon != IntPtr.Zero)
+                {
+                    try { Shell32.DestroyIcon(hIcon); } catch { }
+                }
+                if (bitmapIcon != null)
+                {
+                    try { bitmapIcon.Dispose(); } catch { }
+                }
+            }
         }
 
 
@@ -219,10 +413,19 @@ namespace LauncherXWinUI.Classes
         /// <returns>BitmapImage that can be used directly with an image control</returns>
         public async static Task<BitmapImage> GetFolderIcon(string folderPath)
         {
+            // CACHE-FIRST: a folder icon is stable, so the WinRT thumbnail (two async WinRT
+            // calls, a handle and a decode) is only worth paying on a miss. It used to be paid
+            // on EVERY refresh for EVERY folder tile.
+            string key = "__folder__" + folderPath;
+            BitmapImage cached = TryLoadCachedIcon(key);
+            if (cached != null) return cached;
+
             try
             {
                 StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(folderPath);
-                return await GetFolderIconWinRT(folder);
+                BitmapImage icon = await GetFolderIconWinRT(folder);
+                RememberIcon(key, icon);
+                return icon;
             }
             catch
             {
@@ -263,11 +466,17 @@ namespace LauncherXWinUI.Classes
             }
             else if (ImageFileExtensions.Contains(ext))
             {
+                // CACHE-FIRST: decoding a full image for a tile thumbnail is the most expensive
+                // icon path in the app, and it used to run on every load for every image tile.
+                BitmapImage cached = TryLoadCachedIcon(filePath);
+                if (cached != null) return cached;
+
                 try
                 {
                     // Use WinRT methods to get the thumbnail of the image
                     StorageFile storageFile = await StorageFile.GetFileFromPathAsync(filePath);
                     BitmapImage fileIcon = await GetFileIconWinRT(storageFile);
+                    RememberIcon(filePath, fileIcon);
                     return fileIcon;
                 }
                 catch

@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LauncherX — پویانمایی درگ اند دراپ</title>
+<style>
+  :root{
+    --bg:#141414; --panel:#1d1d1d; --line:#333; --fg:#f1f1f1; --mut:#9c9c9c;
+    --accent:#f5b82e; --accent2:#ffd166;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(1100px 620px at 75% -12%, #262626 0%, #161616 55%, #0e0e0e 100%);
+    color:var(--fg); font-family:"Segoe UI", Tahoma, "Vazirmatn", sans-serif;
+    display:flex; flex-direction:column; overflow:hidden; user-select:none;
+  }
+  /* ---------------- header ---------------- */
+  header{display:flex; align-items:center; gap:12px; padding:11px 16px 8px; flex-wrap:wrap}
+  .logo{width:32px;height:32px;border-radius:9px;background:var(--accent);color:#141414;display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.4px;flex:none}
+  .ttl{font-weight:600;font-size:14.5px;line-height:1.25}
+  .sub{color:var(--mut);font-size:11.5px;margin-top:1px}
+  .grow{flex:1}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#212121;color:#cfcfcf;font:inherit;font-size:12px;padding:6px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s,background .15s}
+  .chip:hover{border-color:#5a5a5a;color:#fff}
+  .chip.active{border-color:var(--accent);color:var(--accent2);background:#2c2412}
+  .chip.play{background:var(--accent);border-color:var(--accent);color:#161616;font-weight:700}
+  .chip.play:hover{background:var(--accent2);color:#161616}
+  .seg{display:flex;background:#212121;border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
+  .seg button{border:0;background:transparent;color:#a5a5a5;font:inherit;font-size:12px;padding:4px 11px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s}
+  .seg button.on{background:var(--accent);color:#161616;font-weight:700}
+  .iconbtn{border:1px solid var(--line);background:#212121;color:#cfcfcf;font:inherit;font-size:12px;padding:6px 11px;border-radius:9px;cursor:pointer}
+  .iconbtn:hover{border-color:#5a5a5a;color:#fff}
+
+  /* ---------------- layout ---------------- */
+  main{flex:1; min-height:0; display:flex; gap:12px; padding:2px 16px 0}
+  #stage{
+    position:relative; flex:1; min-width:0; border-radius:16px; overflow:hidden;
+    background:linear-gradient(180deg,#1d1d1d 0%,#181818 100%);
+    border:1px solid #2b2b2b; touch-action:none;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  #cards{position:absolute; inset:0}
+  #fx{position:absolute; inset:0; pointer-events:none}
+  #pads{position:absolute; inset:0; z-index:1; transition:opacity .18s}
+  #pads.dim{opacity:.18}
+  #rings{position:absolute; inset:0; z-index:2}
+  #ghosts{position:absolute; inset:0; z-index:3}
+
+  /* ---------------- card ---------------- */
+  .card{
+    position:absolute; left:0; top:0; transform-origin:50% 50%;
+    will-change:transform; touch-action:none; direction:ltr;
+  }
+  .card.origin{visibility:hidden}
+  .inner{
+    position:absolute; inset:0; border-radius:15px; overflow:visible;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    padding-top:12%;
+    background:linear-gradient(180deg,#303030,#282828);
+    border:1px solid #3a3a3a;
+    transition:transform .24s cubic-bezier(.22,1.26,.36,1), border-color .2s, box-shadow .22s, background .2s;
+  }
+  .card.folder .inner{background:linear-gradient(180deg,#383838,#2c2c2c); border-color:#454545}
+  .card.pressed .inner{transform:scale(.955); transition-duration:.09s}
+  .card.folder.hover .inner{
+    transform:scale(1.075);
+    border-color:rgba(245,184,46,.9);
+    box-shadow:0 0 0 3px rgba(245,184,46,.16), 0 18px 34px rgba(0,0,0,.5);
+  }
+  .ico{
+    width:calc(var(--cw,120px) * .36); height:calc(var(--cw,120px) * .36);
+    border-radius:24%; display:grid; place-items:center;
+    font-weight:800; font-size:calc(var(--cw,120px) * .145); color:#101010;
+    box-shadow:0 8px 16px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.28);
+    flex:none;
+  }
+  .lbl{
+    margin-top:calc(var(--cw,120px) * .055);
+    font-size:max(10.5px, calc(var(--cw,120px) * .098)); font-weight:600; color:#f0f0f0;
+    max-width:90%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .meta{margin-top:2px; font-size:max(9px, calc(var(--cw,120px) * .075)); color:#9b9b9b}
+  .badge{
+    position:absolute; top:-8px; left:-8px; min-width:24px; height:24px; padding:0 6px;
+    border-radius:12px; background:var(--accent); color:#161616; font-weight:700; font-size:12px;
+    display:grid; place-items:center; border:2px solid #1c1c1c; z-index:5;
+  }
+  .pulse{position:absolute; inset:0; border-radius:15px; background:rgba(245,184,46,.13); pointer-events:none; z-index:0}
+
+  /* ---------------- ghost / deck ---------------- */
+  .ghost{
+    position:absolute; left:0; top:0; border-radius:15px; will-change:transform;
+    direction:ltr; pointer-events:none;
+  }
+  .ghost .inner{
+    background:linear-gradient(180deg,#3c3c3c,#2e2e2e);
+    border-color:rgba(255,255,255,.16);
+    box-shadow:none; transition:none;
+  }
+  .ghost.front .inner{border-color:rgba(245,184,46,.38)}
+  .deck-glow{
+    position:absolute; left:0; top:0; border-radius:50%; pointer-events:none; opacity:0;
+    background:radial-gradient(closest-side, rgba(245,184,46,.30), rgba(245,184,46,0));
+    will-change:transform,opacity;
+  }
+
+  /* insertion pad (lively) */
+  .pad{
+    position:absolute; left:0; top:0; border-radius:14px; opacity:0; will-change:transform;
+    border:1.6px dashed rgba(245,184,46,.55);
+    background:radial-gradient(120% 130% at 50% 0%, rgba(245,184,46,.17), rgba(245,184,46,.04) 70%);
+    box-shadow:inset 0 0 26px rgba(245,184,46,.10);
+    transition:transform .34s cubic-bezier(.22,1.26,.36,1), opacity .2s ease;
+  }
+  .pad.on{opacity:1; animation:breathe 1.9s ease-in-out infinite}
+  @keyframes breathe{0%,100%{filter:brightness(.86)}50%{filter:brightness(1.22)}}
+
+  .pad.home{opacity:0; animation:none; border-color:rgba(245,184,46,.30);
+    background:radial-gradient(120% 130% at 50% 0%, rgba(245,184,46,.07), rgba(245,184,46,.01) 70%);
+    box-shadow:none; z-index:1}
+  .pad.home.on{opacity:1}
+
+  /* insertion bar (classic) */
+  .bar{
+    position:absolute; left:0; top:0; width:3px; border-radius:3px; opacity:0; will-change:transform;
+    background:linear-gradient(180deg,var(--accent2),var(--accent));
+    box-shadow:0 0 14px rgba(245,184,46,.6), 0 0 3px rgba(245,184,46,.9);
+    transition:transform .19s cubic-bezier(.16,1,.30,1), opacity .16s ease;
+  }
+  .bar.on{opacity:1}
+
+  .ring{position:absolute; border-radius:50%; border:2px solid rgba(245,184,46,.72); opacity:0; will-change:transform,opacity}
+
+  .halo{
+    position:absolute; left:0; top:0; border-radius:17px; pointer-events:none; z-index:6;
+    opacity:0; will-change:transform,opacity;
+    border:2px solid rgba(245,184,46,.9);
+    box-shadow:0 0 0 4px rgba(245,184,46,.13), 0 0 28px rgba(245,184,46,.30), inset 0 0 22px rgba(245,184,46,.12);
+    transition:opacity .16s ease, transform .34s cubic-bezier(.22,1.26,.36,1);
+  }
+  .halo.on{opacity:1; animation:haloBreathe 1.1s ease-in-out infinite}
+  @keyframes haloBreathe{0%,100%{filter:brightness(.9)}50%{filter:brightness(1.25)}}
+
+  #hud{
+    position:absolute; left:14px; bottom:12px; z-index:9; pointer-events:none;
+    font:11px/1.5 Consolas,"Cascadia Mono",monospace; color:#8e8e8e; letter-spacing:.2px;
+    direction:ltr; opacity:0; transition:opacity .2s;
+  }
+  #hud.on{opacity:1}
+
+  /* ---------------- panel ---------------- */
+  #panel{width:238px; flex:0 0 238px; overflow:auto; display:flex; flex-direction:column; gap:11px; padding:2px 1px 6px}
+  #panel.hide{display:none}
+  #panel{scrollbar-width:thin; scrollbar-color:#3d3d3d transparent}
+  #panel::-webkit-scrollbar{width:8px}
+  #panel::-webkit-scrollbar-thumb{background:#3d3d3d; border-radius:8px}
+  #panel::-webkit-scrollbar-track{background:transparent}
+  #panel h3{margin:2px 0 0; font-size:12.5px; font-weight:600; color:#e8e8e8}
+  #panel .note{margin:0; font-size:11px; line-height:1.65; color:#8f8f8f}
+  .fld{display:flex; flex-direction:column; gap:3px; font-size:11.5px; color:#c9c9c9}
+  .fld .row{display:flex; justify-content:space-between; align-items:center; gap:8px}
+  .fld output{direction:ltr; font:11px Consolas,monospace; color:var(--accent2)}
+  input[type=range]{width:100%; accent-color:var(--accent); height:16px; margin:0}
+  .chk{display:flex; align-items:center; gap:7px; font-size:12px; color:#cfcfcf; cursor:pointer}
+  .chk input{accent-color:var(--accent); width:15px; height:15px; margin:0}
+
+  /* ---------------- footer ---------------- */
+  footer{display:flex; align-items:center; gap:12px; padding:9px 16px 12px; flex-wrap:wrap}
+  .phases{display:flex; gap:5px}
+  .phase{font-size:11.5px; padding:4px 9px; border-radius:8px; color:#777; background:#1c1c1c; border:1px solid transparent; transition:all .18s}
+  .phase.on{color:#161616; background:var(--accent); font-weight:700}
+  .hint{font-size:12px; color:var(--mut)}
+  .kbd{border:1px solid #444; background:#222; border-radius:5px; padding:0 6px; font-size:11px; color:#ddd; direction:ltr; display:inline-block; font-family:Consolas,monospace}
+
+  /* ---------------- fake cursor (autopilot) ---------------- */
+  #cursor{position:fixed; left:0; top:0; z-index:9999; pointer-events:none; opacity:0; transition:opacity .2s; filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+  #cursor.on{opacity:1}
+  #cursor svg{display:block; transform-origin:4px 2px; transition:transform .12s ease}
+  #cursor.down svg{transform:scale(.86)}
+  #cursor .ring2{position:absolute; left:-17px; top:-17px; width:34px; height:34px; border-radius:50%; border:1.5px solid rgba(245,184,46,.85); opacity:0}
+  #cursor.down .ring2{animation:cring .5s ease-out infinite}
+  @keyframes cring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+
+  @media (max-width:760px){
+    .sub{display:none}
+    main{padding:2px 10px 0}
+    #panel{position:absolute; right:10px; top:52px; z-index:50; background:#1a1a1a; border:1px solid var(--line); border-radius:14px; padding:12px; box-shadow:0 20px 50px rgba(0,0,0,.6); width:240px; max-height:70%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">FA</div>
+  <div>
+    <div class="ttl">LauncherX — کارگاه پویانمایی درگ اند دراپ</div>
+    <div class="sub">کارت‌ها را با ماوس بکشید؛ برای دیدن پویانمایی‌ها یک سناریو را پخش کنید و «پویا» را با «کلاسیک» مقایسه کنید.</div>
+  </div>
+  <div class="grow"></div>
+  <div class="chips">
+    <button class="chip" data-scn="reorder">۱ · بازچینش</button>
+    <button class="chip" data-scn="multi">۲ · چندتایی</button>
+    <button class="chip" data-scn="folder">۳ · جمع شدن در پوشه</button>
+    <button class="chip" data-scn="cancel">۴ · لغو با Esc</button>
+    <button class="chip play" data-scn="all">▶ پخش کامل</button>
+  </div>
+  <div class="seg" id="seg">
+    <button data-mode="lively" class="on">پویا</button>
+    <button data-mode="classic">کلاسیک</button>
+  </div>
+  <button class="iconbtn" id="btnPanel">تنظیم‌ها</button>
+</header>
+
+<main>
+  <section id="stage">
+    <div id="cards"></div>
+    <div id="fx">
+      <div id="pads"></div>
+      <div id="homepad" class="pad home"></div>
+      <div id="rings"></div>
+      <div id="ghosts"></div>
+      <div id="halo" class="halo"></div>
+    </div>
+    <div id="hud"></div>
+  </section>
+
+  <aside id="panel" class="hide">
+    <h3>پارامترهای حرکت</h3>
+    <div class="fld">
+      <div class="row"><span>کشسانی فنر کارت‌ها (ζ)</span><output id="oZ">0.78</output></div>
+      <input id="sZ" type="range" min="0.55" max="1" step="0.01" value="0.78">
+    </div>
+    <div class="fld">
+      <div class="row"><span>موج بازچینش</span><output id="oSt">14 ms</output></div>
+      <input id="sSt" type="range" min="0" max="30" step="1" value="14">
+    </div>
+    <div class="fld">
+      <div class="row"><span>شیب هنگام حرکت</span><output id="oTi">0.012</output></div>
+      <input id="sTi" type="range" min="0" max="0.03" step="0.001" value="0.012">
+    </div>
+    <div class="fld">
+      <div class="row"><span>دنباله‌ی استک</span><output id="oTr">12 ms</output></div>
+      <input id="sTr" type="range" min="0" max="40" step="1" value="12">
+    </div>
+    <div class="fld">
+      <div class="row"><span>مغناطیس جای خالی</span><output id="oMg">0.28</output></div>
+      <input id="sMg" type="range" min="0" max="0.6" step="0.01" value="0.28">
+    </div>
+    <label class="chk"><input type="checkbox" id="multiChk"> کشیدن سه کارت پشت سر هم (چندتایی)</label>
+    <p class="note">این مقادیر فقط در حالت «پویا» اثر دارند. در حالت «کلاسیک» همان رفتار فعلی برنامه اجرا می‌شود: دنبال کردن با تأخیر ۴۵ میلی‌ثانیه، نوار باریک به‌جای جای خالی، بدون مغناطیس و بدون موج.</p>
+  </aside>
+</main>
+
+<footer>
+  <div class="phases">
+    <div class="phase" data-p="idle">۱ · سکون</div>
+    <div class="phase" data-p="pick">۲ · برداشتن</div>
+    <div class="phase" data-p="move">۳ · حرکت</div>
+    <div class="phase" data-p="reflow">۴ · بازچینش</div>
+    <div class="phase" data-p="land">۵ · فرود</div>
+  </div>
+  <div class="grow"></div>
+  <div class="hint" id="hint">یک کارت را بگیرید و بکشید — رها کردن روی پوشه آن را می‌بلعد، <span class="kbd">Esc</span> لغو می‌کند</div>
+</footer>
+
+<div id="cursor">
+  <span class="ring2"></span>
+  <svg width="22" height="22" viewBox="0 0 22 22"><path d="M4 2 L4 18 L8.4 14.2 L11.2 20 L14 18.6 L11.2 13 L17 12.6 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   0. helpers
+   ============================================================ */
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const lerp  = (a,b,t)=> a+(b-a)*t;
+const sleep = ms=> new Promise(r=>setTimeout(r,ms));
+const nextFrame = ()=> new Promise(r=>requestAnimationFrame(r));
+
+// damped spring: s = {x, v}; target x; w = natural frequency (rad/s); z = damping ratio
+function step(s, target, dt, w, z){
+  const k = w*w, c = 2*z*w;
+  const n = Math.max(1, Math.ceil(dt/0.0040));
+  const h = dt/n;
+  for(let i=0;i<n;i++){
+    const a = -k*(s.x-target) - c*s.v;
+    s.v += a*h;
+    s.x += s.v*h;
+  }
+}
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1),16);
+  let r=(n>>16)+amt, g=((n>>8)&255)+amt, b=(n&255)+amt;
+  r=clamp(r,0,255); g=clamp(g,0,255); b=clamp(b,0,255);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+/* ============================================================
+   1. data
+   ============================================================ */
+const ITEMS = [
+  {id:'vpn',   name:'VPN',         glyph:'V',   color:'#5ea9ff'},
+  {id:'dl',    name:'Downloader',  glyph:'↓',   color:'#38c172'},
+  {id:'dns',   name:'DNS Changer', glyph:'N',   color:'#8d7dff'},
+  {id:'zip',   name:'Compressor',  glyph:'7z',  color:'#f7b500'},
+  {id:'editor',name:'Editor',      glyph:'E',   color:'#b06bff'},
+  {id:'music', name:'Music',       glyph:'♪',   color:'#1fdf64'},
+  {id:'chat',  name:'Chat',        glyph:'C',   color:'#2aa7ff'},
+  {id:'mail',  name:'Mail',        glyph:'@',   color:'#ff7a59'},
+  {id:'notes', name:'Notes',       glyph:'▤',   color:'#ffd166', folder:true, count:14},
+  {id:'games', name:'Games',       glyph:'G',   color:'#ff5c8a', folder:true, count:9},
+  {id:'dev',   name:'Dev Tools',   glyph:'</>', color:'#4dd0e1', folder:true, count:23},
+  {id:'browse',name:'Browser',     glyph:'◉',   color:'#ff4d4d'},
+];
+ITEMS.forEach(i=>{ i.base = i.count || 0; });
+
+const state = {
+  lively: true,
+  multi: false,
+  mode: 'idle',      // manual drag mode: 'single' | 'multi' (set from panel checkbox)
+  order: ITEMS.map(i=>i.id),
+};
+const items = Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+
+/* ============================================================
+   2. DOM refs
+   ============================================================ */
+const stage    = document.getElementById('stage');
+const cardsEl  = document.getElementById('cards');
+const padsEl   = document.getElementById('pads');
+const ringsEl  = document.getElementById('rings');
+const ghostsEl = document.getElementById('ghosts');
+const hudEl    = document.getElementById('hud');
+const haloEl   = document.getElementById('halo');
+const homePad  = document.getElementById('homepad');
+const hintEl   = document.getElementById('hint');
+const cursorEl = document.getElementById('cursor');
+
+/* ============================================================
+   3. tuning + params
+   ============================================================ */
+const q = { zeta:0.78, stagger:14, tiltGain:0.012, trail:12, magnet:0.28 };
+let params = {};
+
+function refreshParams(){
+  const l = state.lively;
+  params = {
+    lively: l,
+    socket: l,                                  // dashed landing pad instead of thin bar
+    stretch: l,                                 // cards swell a little while they travel
+    rings: l,                                   // arrival ripple
+    magnet: l ? q.magnet : 0,
+    stagger: l ? q.stagger : 0,
+    cardW: 24,  cardZ: l ? q.zeta : 1.0,        // card reflow spring
+    followTau: l ? 0.012 : 0.045,               // pointer follow lag (classic app: 45 ms)
+    tiltGain:  l ? q.tiltGain : 0.030,          // deg per px/s  (classic app: 0.030)
+    maxTilt:   l ? 6.5 : 7.0,
+    tiltW:     l ? 15 : 11,
+    tiltZ:     l ? 0.58 : 1.0,
+    trail:     l ? q.trail : 20,                // ms of lag per stack depth (classic app: 20 ms)
+    followMs:  l ? 12 : 45,
+  };
+  hudEl.dataset.mode = l ? 'lively' : 'classic';
+}
+
+/* ============================================================
+   4. layout (absolute slots)
+   ============================================================ */
+const MAXN = 12;
+const layout = { cols:4, rows:3, cell:120, gap:14, ox:0, oy:0 };
+let cards = {};       // id -> card state
+
+function computeLayout(){
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if(W < 40 || H < 40) return;
+  const gap  = W < 480 ? 9 : 14;
+  const pad  = W < 480 ? 12 : 22;
+  const cols = W < 640 ? 3 : 4;
+  const rows = Math.ceil(MAXN / cols);
+  const maxW = (W - 2*pad - (cols-1)*gap) / cols;
+  const maxH = (H - 2*pad - (rows-1)*gap) / rows;
+  const cell = Math.max(36, Math.min(maxW, maxH));
+  const gw = cols*cell + (cols-1)*gap, gh = rows*cell + (rows-1)*gap;
+  layout.cols = cols; layout.rows = rows; layout.cell = cell; layout.gap = gap;
+  // never push the grid above the stage: if it is taller than the pane, pin it to the top
+  layout.ox = Math.max(0, (W - gw)/2); layout.oy = Math.max(pad*0.6, (H - gh)/2);
+  stage.style.setProperty('--cw', cell.toFixed(1)+'px');
+  for(const id in cards){
+    const c = cards[id];
+    c.el.style.width  = cell+'px';
+    c.el.style.height = cell+'px';
+  }
+}
+function slotRect(i){
+  const L = layout, c = i % L.cols, r = Math.floor(i / L.cols);
+  const x = L.ox + c*(L.cell+L.gap), y = L.oy + r*(L.cell+L.gap);
+  return {x, y, w:L.cell, h:L.cell};
+}
+
+/* ============================================================
+   5. card creation
+   ============================================================ */
+function fillCard(el, it, isGhost){
+  const inner = document.createElement('div');
+  inner.className = 'inner';
+  const ico = document.createElement('div');
+  ico.className = 'ico';
+  ico.textContent = it.glyph;
+  ico.style.background = `linear-gradient(150deg, ${it.color}, ${shade(it.color,-40)})`;
+  const lbl = document.createElement('div');
+  lbl.className = 'lbl'; lbl.textContent = it.name;
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = it.folder ? (it.count + ' items') : 'Shortcut';
+  inner.append(ico, lbl, meta);
+  el.append(inner);
+  return {inner, ico, lbl, meta};
+}
+
+function createCard(it){
+  const el = document.createElement('div');
+  el.className = 'card' + (it.folder ? ' folder' : '');
+  el.dataset.id = it.id;
+  el.style.width  = layout.cell+'px';
+  el.style.height = layout.cell+'px';
+  const parts = fillCard(el, it);
+  let badge = null, meta = parts.meta;
+  if(it.folder){
+    badge = document.createElement('div');
+    badge.className = 'badge';
+    badge.textContent = String(it.count);
+    el.append(badge);
+  }
+  cardsEl.append(el);
+  const c = {
+    id: it.id, el, inner: parts.inner, ico: parts.ico, meta, badge, folder: !!it.folder,
+    px:{x:0,v:0}, py:{x:0,v:0}, s:1, wx:NaN, wy:NaN, ws:NaN,
+    tx:0, ty:0, waveAt:0, settled:true, lastIdx:-1,
+  };
+  cards[it.id] = c;
+  return c;
+}
+
+function writeCard(c, force){
+  if(!force && Math.abs(c.px.x-c.wx) < 0.008 && Math.abs(c.py.x-c.wy) < 0.008 && Math.abs(c.s-c.ws) < 0.0004) return;
+  c.wx = c.px.x; c.wy = c.py.x; c.ws = c.s;
+  c.el.style.transform = `translate3d(${c.px.x.toFixed(2)}px,${c.py.x.toFixed(2)}px,0) scale(${c.s.toFixed(4)})`;
+}
+
+function resetBoard(){
+  if(drag.active) releaseDrag(true);
+  drag.ghosts.forEach(g=>g.el.remove());
+  drag.ghosts = [];
+  if(drag.glow){ drag.glow.remove(); drag.glow = null; }
+  ghostsEl.innerHTML = '';
+  haloEl.classList.remove('on');
+  homePad.classList.remove('on');
+  padsEl.innerHTML = ''; padEls = []; padKind = null;
+  cardsEl.innerHTML = ''; cards = {};
+  ITEMS.forEach(i=>{ if(i.folder) i.count = i.base; });
+  state.order = ITEMS.map(i=>i.id);
+  previewOrder = null;
+  computeLayout();
+  state.order.forEach((id, j)=>{
+    const c = createCard(items[id]);
+    const r = slotRect(j);
+    c.tx = r.x; c.ty = r.y; c.px.x = r.x; c.py.x = r.y; c.px.v = c.py.v = 0;
+    c.s = 1; c.waveAt = 0; c.settled = true; c.lastIdx = j;
+    writeCard(c, true);
+  });
+  clearChips();
+  setPhase('idle');
+  hintEl.innerHTML = IDLE_HINT;
+}
+const IDLE_HINT = 'یک کارت را بگیرید و بکشید — رها کردن روی پوشه آن را می‌بلعد، <span class="kbd">Esc</span> لغو می‌کند';
+
+/* ============================================================
+   6. moving targets (live preview without touching the grid)
+   ============================================================ */
+let previewOrder = null;
+
+function assignTargets(order, now, wave){
+  order.forEach((id, j)=>{
+    const c = cards[id]; if(!c) return;
+    const r = slotRect(j);
+    const changed = Math.abs(c.tx - r.x) > 0.4 || Math.abs(c.ty - r.y) > 0.4;
+    c.tx = r.x; c.ty = r.y;
+    if(!changed) return;
+    c.settled = false;
+    if(wave){
+      let d;
+      if(wave.k <= 1){
+        d = Math.abs(j - wave.from);
+      } else {
+        d = j < wave.from ? wave.from - j : (j > wave.from + wave.k - 1 ? j - (wave.from + wave.k - 1) : 0);
+      }
+      c.waveAt = now + Math.min(d, 4) * (wave.ms || 0);
+    } else {
+      c.waveAt = 0;
+    }
+  });
+}
+
+function pulseCard(c){
+  if(!params.rings) return;
+  const p = document.createElement('div');
+  p.className = 'pulse';
+  c.el.append(p);
+  const a = p.animate([{opacity:.85},{opacity:0}], {duration:480, easing:'ease-out'});
+  a.onfinish = ()=> p.remove();
+}
+
+/* ============================================================
+   7. pads / insertion indicator
+   ============================================================ */
+let padEls = [], padKind = null;
+
+function ensurePads(k){
+  const kind = params.socket ? 'socket' : 'bar';
+  const want = kind === 'socket' ? Math.min(k, 5) : 1;
+  if(padKind === kind && padEls.length === want) return;
+  padsEl.innerHTML = ''; padEls = []; padKind = kind;
+  for(let i=0;i<want;i++){
+    const d = document.createElement('div');
+    d.className = kind === 'socket' ? 'pad' : 'bar';
+    padsEl.append(d); padEls.push(d);
+  }
+}
+
+function showPads(g, k){
+  ensurePads(k);
+  const N = state.order.length;
+  if(params.socket){
+    padEls.forEach((d,i)=>{
+      const r = slotRect(Math.min(g+i, N-1));
+      d.style.width  = (r.w-8)+'px';
+      d.style.height = (r.h-8)+'px';
+      d.style.transform = `translate3d(${(r.x+4).toFixed(1)}px,${(r.y+4).toFixed(1)}px,0)`;
+      d.classList.add('on');
+    });
+  } else {
+    const d = padEls[0];
+    const last = Math.max(0, N-1);
+    const atEnd = g >= N - k;
+    const r = atEnd ? slotRect(last) : slotRect(g);
+    const x = atEnd ? r.x + r.w + 3 : r.x - 9;
+    d.style.height = (r.h - 24)+'px';
+    d.style.transform = `translate3d(${x.toFixed(1)}px,${(r.y+12).toFixed(1)}px,0)`;
+    d.classList.add('on');
+  }
+}
+function hidePads(){
+  padEls.forEach(d=>d.classList.remove('on'));
+  padsEl.classList.remove('dim');
+}
+
+/* ============================================================
+   8. drag session
+   ============================================================ */
+const STACK_X = [0,5,10,15,20], STACK_Y = [0,4,8,12,16];
+const STACK_S = [1,.975,.95,.925,.90], STACK_R = [0,2.5,5,7.5,10];
+const HOLD_TILT = -2.2, MAX_TRAIL = 26;
+
+const drag = {
+  active:false, pointerId:null, id:null, batch:[], order:null,
+  grab:{x:0,y:0},
+  x:0,y:0, px:0,py:0, tx:0,ty:0, vx:0,vy:0,
+  rot:{x:HOLD_TILT,v:0}, sc:{x:0.9,v:0}, lift:0,
+  ptr:{x:0,y:0}, gap:null, gapChangedAt:0, hoverFolder:null,
+  ghosts:[], glow:null, fromAuto:false,
+};
+const landing = { active:false, cancel:false, t0:0 };
+const collect = { active:false, t0:0, dur:340, items:[], folderId:null, cx:0, cy:0, k:0 };
+let pend = null;
+
+function makeGhosts(){
+  ghostsEl.innerHTML = ''; drag.ghosts = [];
+  const cell = layout.cell;
+  drag.batch.slice(0,5).forEach((id, i)=>{
+    const it = items[id];
+    const el = document.createElement('div');
+    el.className = 'ghost' + (i===0 ? ' front' : '');
+    el.style.width = cell+'px'; el.style.height = cell+'px';
+    el.style.zIndex = String(20 - i);
+    fillCard(el, it);
+    if(i===0 && drag.batch.length>1){
+      const b = document.createElement('div'); b.className='badge';
+      b.textContent = drag.batch.length; el.append(b);
+    }
+    ghostsEl.append(el);
+    drag.ghosts.push({el, last:{x:0,y:0,s:1,r:0}, st:null, tx:0, ty:0});
+  });
+  const gl = document.createElement('div');
+  gl.className = 'deck-glow'; gl.style.zIndex = '2';
+  ghostsEl.append(gl); drag.glow = gl;
+}
+
+function centerOf(id){
+  const r = cards[id].el.getBoundingClientRect();
+  return {x:r.left + r.width/2, y:r.top + r.height/2};
+}
+
+function beginDrag(id, batch, wx, wy, fromAuto){
+  if(drag.active) return;
+  if(!fromAuto) cancelAuto();
+  const c = cards[id]; if(!c) return;
+  const sr = stage.getBoundingClientRect();
+  drag.active = true; drag.id = id; drag.batch = batch.slice(); drag.fromAuto = !!fromAuto;
+  drag.startT = performance.now();
+  drag.order = state.order.slice();
+  drag.grab.x = (wx - sr.left) - c.tx;
+  drag.grab.y = (wy - sr.top)  - c.ty;
+  drag.x = c.tx; drag.y = c.ty; drag.px = c.tx; drag.py = c.ty;
+  drag.tx = c.tx; drag.ty = c.ty; drag.vx = drag.vy = 0;
+  drag.rot = {x:HOLD_TILT-6, v:0}; drag.sc = {x:0.88, v:0}; drag.lift = 0;
+  drag.gap = null; drag.lastGap = null; drag.hoverFolder = null; drag.gapChangedAt = 0;
+  previewOrder = null;
+  drag.batch.forEach(b=>{ if(cards[b]) cards[b].el.classList.add('origin'); });
+  makeGhosts();
+  renderDeck();
+  setPhase('pick');
+
+  const sr2 = stage.getBoundingClientRect();
+  pointerTo(wx, wy);
+  if(drag.batch.length > 1){
+    hintEl.innerHTML = `چند کارت در دست است — همه با هم جابه‌جا می‌شوند و با هم می‌نشینند`;
+  } else {
+    hintEl.innerHTML = `برداشتن — کارت جدا شد؛ کارت‌های کنارش جای خالی باز می‌کنند`;
+  }
+}
+
+function hoverFolderAt(px, py){
+  // Hit-test folders against their NATURAL slot (not their current animated position):
+  // while a preview gap is open the grid shifts by a slot, and testing the visual rect
+  // made the folder dodge the cursor (the pad would slide under the pointer instead).
+  const cell = layout.cell, m = 6;
+  for(const id of state.order){
+    const c = cards[id];
+    if(!c || !c.folder || drag.batch.includes(id)) continue;
+    const r = slotRect(state.order.indexOf(id));
+    if(px >= r.x - m && px <= r.x + cell + m && py >= r.y - m && py <= r.y + cell + m) return id;
+  }
+  return null;
+}
+
+function distToBlock(g, k){
+  const r0 = slotRect(g), r1 = slotRect(clamp(g+k-1, 0, MAXN-1));
+  const cx = (r0.x + r1.x + r1.w)/2, cy = (r0.y + r1.y + r1.h)/2;
+  const tx = drag.tx + layout.cell/2, ty = drag.ty + layout.cell/2;
+  return Math.hypot(cx - tx, cy - ty);
+}
+
+function pointerTo(wx, wy){
+  if(!drag.active) return;
+  const sr = stage.getBoundingClientRect();
+  drag.ptr.x = wx - sr.left; drag.ptr.y = wy - sr.top;
+  const k = drag.batch.length, cell = layout.cell;
+
+  // hover folder
+  const hf = hoverFolderAt(drag.ptr.x, drag.ptr.y);
+  if(hf !== drag.hoverFolder){
+    if(drag.hoverFolder && cards[drag.hoverFolder]) cards[drag.hoverFolder].el.classList.remove('hover');
+    drag.hoverFolder = hf;
+    if(hf && cards[hf]) cards[hf].el.classList.add('hover');
+    padsEl.classList.toggle('dim', !!hf);
+    if(hf){
+      const hr = slotRect(state.order.indexOf(hf));
+      haloEl.style.width = (hr.w+10)+'px'; haloEl.style.height = (hr.h+10)+'px';
+      haloEl.style.transform = `translate3d(${(hr.x-5).toFixed(1)}px,${(hr.y-5).toFixed(1)}px,0)`;
+      haloEl.classList.add('on');
+      setPhase('reflow');
+      hintEl.innerHTML = 'رها کنید تا کارت داخل پوشه جمع شود — برای انصراف <span class="kbd">Esc</span> بزنید';
+    } else {
+      haloEl.classList.remove('on');
+      hintEl.innerHTML = drag.batch.length > 1
+        ? 'چند کارت در دست است — همه با هم جابه‌جا می‌شوند و با هم می‌نشینند'
+        : 'در حال حرکت — کارت‌های کنارش جای خالی باز می‌کنند';
+    }
+  }
+
+  // HOVERING A FOLDER: the grid settles flat under it — no insertion preview competes
+  // with the folder (the pad would otherwise sit under the cursor and the folder would
+  // be pushed one slot away). Leaving the folder restarts the preview.
+  if(drag.hoverFolder){
+    if(drag.gap !== null){
+      const now = performance.now();
+      const lg = drag.lastGap === null ? drag.gap : drag.lastGap;
+      drag.gap = null;
+      previewOrder = null;
+      hidePads();
+      if(params.socket){
+        const oi = Math.max(0, drag.order.indexOf(drag.batch[0]));
+        const or = slotRect(oi);
+        homePad.style.width = (or.w-8)+'px'; homePad.style.height = (or.h-8)+'px';
+        homePad.style.transform = `translate3d(${(or.x+4).toFixed(1)}px,${(or.y+4).toFixed(1)}px,0)`;
+        homePad.classList.add('on');
+      }
+      drag.order.forEach((id, j)=>{
+        const c = cards[id]; if(!c) return;
+        const r = slotRect(j);
+        const ch = Math.abs(c.tx - r.x) > 0.4 || Math.abs(c.ty - r.y) > 0.4;
+        c.tx = r.x; c.ty = r.y; c.lastIdx = j;
+        if(ch){ c.settled = false; c.waveAt = now + Math.min(Math.abs(j - lg), 4) * params.stagger; }
+      });
+    }
+  } else {
+    // insertion boundary: nearest gap block with hysteresis
+    const restCount = drag.order.length - k;
+    let best = drag.gap, bestD = 1e9;
+    const hy = cell * 0.16;
+    if(drag.gap === null){
+      for(let j=0;j<=restCount;j++){ const d = distToBlock(j,k); if(d < bestD){ bestD = d; best = j; } }
+    } else {
+      const cur = distToBlock(drag.gap, k);
+      bestD = cur;
+      for(let j=0;j<=restCount;j++){
+        if(j === drag.gap) continue;
+        const d = distToBlock(j,k);
+        if(d < bestD - hy){ bestD = d; best = j; }
+      }
+    }
+    if(best !== drag.gap){
+      drag.gap = best;
+      applyPreview(performance.now());
+      drag.gapChangedAt = performance.now();
+      setPhase('reflow');
+    }
+  }
+
+  // base target: the point grabbed stays under the pointer
+  let tx = drag.ptr.x - drag.grab.x, ty = drag.ptr.y - drag.grab.y;
+
+  // magnet
+  if(drag.hoverFolder && cards[drag.hoverFolder] && params.magnet > 0){
+    // pull toward the folder's natural slot (it settles there while hovered)
+    const fr = slotRect(state.order.indexOf(drag.hoverFolder));
+    const m = 0.42;
+    tx += (fr.x - tx) * m; ty += (fr.y - ty) * m;
+  } else if(params.magnet > 0 && drag.gap !== null){
+    const g = drag.gap, r0 = slotRect(g), r1 = slotRect(clamp(g+k-1,0,MAXN-1));
+    const cx = (r0.x + r1.x + r1.w)/2, cy = (r0.y + r1.y + r1.h)/2;
+    const d = Math.hypot(cx - (tx + cell/2), cy - (ty + cell/2));
+    const m = params.magnet * Math.pow(clamp(1 - d/(1.30*cell), 0, 1), 1.6);
+    tx += (r0.x - tx) * m; ty += (r0.y - ty) * m;
+  }
+  drag.tx = tx; drag.ty = ty;
+}
+
+function applyPreview(now){
+  const g = drag.gap, k = drag.batch.length;
+  const bset = new Set(drag.batch);
+  const rest = drag.order.filter(id=>!bset.has(id));
+  const prev = rest.slice(0, g).concat(drag.batch, rest.slice(g));
+  previewOrder = prev;
+  drag.lastGap = g;
+
+  // which rest cards change slot? pulse + wave from the gap outward
+  const moved = [];
+  prev.forEach((id, j)=>{
+    const c = cards[id]; if(!c) return;
+    if(!bset.has(id) && c.lastIdx !== -1 && c.lastIdx !== j) moved.push(c);
+    c.lastIdx = j;
+  });
+  homePad.classList.remove('on');
+  assignTargets(prev, now, {from:g, k, ms: params.stagger});
+  showPads(g, k);
+  if(params.stagger > 0) moved.forEach(pulseCard);
+}
+
+/* ============================================================
+   9. release: land / cancel / collect
+   ============================================================ */
+function releaseDrag(forceCancel){
+  if(!drag.active) return;
+  drag.active = false;
+  const now = performance.now();
+  const k = drag.batch.length, cell = layout.cell;
+  const p = params;
+
+  hidePads();
+  homePad.classList.remove('on');
+  haloEl.classList.remove('on');
+  if(drag.glow) drag.glow.style.opacity = '0';
+  if(drag.hoverFolder && cards[drag.hoverFolder]) cards[drag.hoverFolder].el.classList.remove('hover');
+  const sr = stage.getBoundingClientRect();
+  const inStage = drag.ptr.x >= 0 && drag.ptr.y >= 0 && drag.ptr.x <= sr.width && drag.ptr.y <= sr.height;
+  const toFolder = drag.hoverFolder && !forceCancel;
+
+  if(toFolder){ startCollect(); return; }
+
+  const cancel = !!forceCancel || !inStage;
+  if(!cancel && drag.gap === null) drag.gap = drag.order.length - k;
+
+  if(cancel){
+    previewOrder = null;
+    state.order = drag.order.slice();
+    state.order.forEach((id,j)=>{ if(cards[id]) cards[id].lastIdx = j; });
+    assignTargets(state.order, now, {from: drag.gap===null?0:drag.gap, k, ms: params.stagger});
+    setPhase('land');
+    hintEl.innerHTML = 'لغو — کارت به جای اولش برمی‌گردد';
+  } else {
+    state.order = previewOrder ? previewOrder.slice() : drag.order.slice();
+    state.order.forEach((id,j)=>{ if(cards[id]) cards[id].lastIdx = j; });
+    setPhase('land');
+    hintEl.innerHTML = k>1 ? `${k} کارت با هم نشستند` : 'فرود — کارت با فنر سر جای خودش می‌نشیند';
+  }
+
+  // reveal the real cards (the ghost lands on top of them)
+  drag.batch.forEach(b=>{ if(cards[b]) cards[b].el.classList.remove('origin'); });
+
+  if(p.socket){
+    // spring each ghost to its slot (or origin when cancelled)
+    drag.ghosts.forEach((g, i)=>{
+      const bid = drag.batch[i];
+      const idx = state.order.indexOf(bid);
+      const r = slotRect(idx < 0 ? 0 : idx);
+      g.tx = r.x; g.ty = r.y;
+      g.st = {
+        px:{x:g.last.x, v:drag.vx}, py:{y:g.last.y, v:drag.vy},
+        s:{x:g.last.s, v:0}, r:{x:g.last.r, v:0},
+      };
+      g.el.style.transformOrigin = '50% 50%';
+    });
+    landing.active = true; landing.cancel = cancel; landing.t0 = now;
+  } else {
+    // CLASSIC: the deck fades out and the real card pops in underneath
+    drag.ghosts.forEach((g,i)=>{
+      g.el.style.transition = `opacity 130ms ease ${90+i*15}ms`;
+      g.el.style.transformOrigin = '50% 50%';
+      g.el.style.opacity = '0';
+    });
+    drag.batch.forEach((bid, i)=>{
+      const c = cards[bid]; if(!c) return;
+      pop(c, i*20, 260, 1.055);
+    });
+    finishGhosts(900);
+    if(!cancel) drag.batch.forEach(bid=>{
+      const c = cards[bid];
+      if(c && p.rings) ringAt(c.px.x + cell/2, c.py.x + cell/2, cell*1.05, 40);
+    });
+  }
+  drag.hoverFolder = null;
+  drag.gap = null;
+}
+
+function stepLanding(now, dt){
+  let busy = false;
+  const cell = layout.cell;
+  for(const g of drag.ghosts){
+    step(g.st.px, g.tx, dt, 24, 0.66);
+    step(g.st.py, g.ty, dt, 24, 0.66);
+    step(g.st.s, 1, dt, 26, 0.55);
+    step(g.st.r, 0, dt, 18, 0.70);
+    g.el.style.transform = `translate3d(${g.st.px.x.toFixed(2)}px,${g.st.py.x.toFixed(2)}px,0) rotate(${g.st.r.x.toFixed(2)}deg) scale(${g.st.s.x.toFixed(4)})`;
+    g.last = {x:g.st.px.x, y:g.st.py.x, s:g.st.s.x, r:g.st.r.x};
+    if(Math.abs(g.st.px.x-g.tx) > 0.55 || Math.abs(g.st.py.x-g.ty) > 0.55 || Math.abs(g.st.s.x-1) > 0.004 || Math.abs(g.st.r.x) > 0.15) busy = true;
+  }
+  if(!busy) finishLanding();
+  return busy;
+}
+
+function finishLanding(){
+  const cancel = landing.cancel;
+  landing.active = false;
+  drag.ghosts.forEach(g=>g.el.remove());
+  drag.ghosts = [];
+  if(drag.glow){ drag.glow.remove(); drag.glow = null; }
+  const cell = layout.cell;
+  drag.batch.forEach((bid, i)=>{
+    const c = cards[bid]; if(!c) return;
+    pop(c, i*26, 330, 1.028);
+    if(!cancel && params.rings){
+      ringAt(c.px.x + cell/2, c.py.x + cell/2, cell*1.02, i*30 + 20);
+      if(params.lively && drag.batch.length === 1) ringAt(c.px.x + cell/2, c.py.x + cell/2, cell*0.72, 110, .32);
+    }
+  });
+  afterLanding();
+}
+
+function finishGhosts(){
+  setTimeout(()=>{
+    drag.ghosts.forEach(g=>g.el.remove());
+    drag.ghosts = [];
+    if(drag.glow){ drag.glow.remove(); drag.glow = null; }
+    afterLanding();
+  }, 760);
+}
+
+let idleTimer = 0;
+function afterLanding(){
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(()=>{
+    if(!drag.active && !landing.active && !collect.active){
+      setPhase('idle');
+      if(!auto.running) hintEl.innerHTML = IDLE_HINT;
+    }
+  }, 850);
+}
+
+function startCollect(){
+  const p = params, cell = layout.cell;
+  const fid = drag.hoverFolder, f = cards[fid];
+  const sr = stage.getBoundingClientRect();
+  const fr = f.el.getBoundingClientRect();
+  const cx = fr.left - sr.left + fr.width/2, cy = fr.top - sr.top + fr.height/2;
+  collect.active = true; collect.t0 = performance.now();
+  collect.dur = p.socket ? 340 : 300;
+  collect.folderId = fid; collect.cx = cx; collect.cy = cy; collect.k = drag.batch.length;
+  collect.items = drag.ghosts.map((g)=>{
+    const L = g.last;
+    const dx = (cx - cell/2) - L.x, dy = (cy - cell/2) - L.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bulgeX = (dx >= 0 ? 1 : -1) * 0.16 * len;
+    const bulgeY = -0.20 * len;
+    return {
+      el: g.el, x0:L.x, y0:L.y, s0:L.s, r0:L.r,
+      cxp: L.x + dx*0.5 + (p.socket ? bulgeX : 0),
+      cyp: L.y + dy*0.5 + (p.socket ? bulgeY : 0),
+    };
+  });
+  drag.ghosts = []; if(drag.glow){ drag.glow.remove(); drag.glow = null; }
+  setPhase('land');
+  hintEl.innerHTML = 'پوشه کارت‌ها را می‌بلعد';
+  drag.hoverFolder = null;
+  drag.gap = null;
+}
+
+function stepCollect(now, dt){
+  const c = collect, cell = layout.cell;
+  const t = clamp((now - c.t0)/c.dur, 0, 1);
+  const e = Math.pow(t, params.socket ? 2.0 : 2.2);
+  const u = 1 - e;
+  const x1 = c.cx - cell/2, y1 = c.cy - cell/2;
+  for(const it of c.items){
+    const x = u*u*it.x0 + 2*u*e*it.cxp + e*e*x1;
+    const y = u*u*it.y0 + 2*u*e*it.cyp + e*e*y1;
+    const s = lerp(it.s0, 0.30, e);
+    const r = lerp(it.r0, it.r0 + 14, e);
+    it.el.style.transformOrigin = '50% 50%';
+    it.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+    it.el.style.opacity = String(t < 0.72 ? 1 : clamp(1 - (t-0.72)/0.28, 0, 1));
+  }
+  if(t >= 1){ finishCollect(); return false; }
+  return true;
+}
+
+function finishCollect(){
+  const now = performance.now();
+  const fid = collect.folderId, k = collect.k, cell = layout.cell;
+  collect.active = false;
+  collect.items.forEach(it=>it.el.remove());
+  collect.items = [];
+
+  const f = cards[fid];
+  // data first: folder absorbs the cards, order loses them
+  const removedAt = Math.min(...drag.batch.map(id=>drag.order.indexOf(id)));
+  const batchSet = new Set(drag.batch);
+  state.order = drag.order.filter(id=>!batchSet.has(id));
+  drag.batch.forEach(id=>{
+    if(cards[id]){ cards[id].el.remove(); delete cards[id]; }
+  });
+  items[fid].count += k;
+  if(f){
+    f.el.classList.remove('hover');
+    f.meta.textContent = items[fid].count + ' items';
+    if(f.badge){
+      f.badge.textContent = String(items[fid].count);
+      f.badge.animate([
+        {transform:'scale(1)'},{transform:'scale(1.5)', offset:.35},{transform:'scale(.9)', offset:.7},{transform:'scale(1)'}
+      ], {duration:440, easing:'cubic-bezier(.22,1.26,.36,1)'});
+    }
+  }
+  // folder gulp (squash & stretch)
+  const GULP = [
+    {transform:'scale(1.15,.845)'}, {transform:'scale(.955,1.06)', offset:.42},
+    {transform:'scale(1.02,.985)', offset:.74}, {transform:'scale(1)'}
+  ];
+  if(params.socket){
+    if(f) f.inner.animate(GULP, {duration:540, easing:'ease-out'});
+    if(f){
+      ringOnCard(f, cell*1.5, 0, .5);
+      ringOnCard(f, cell*1.05, 110, .38);
+      sparksOnCard(f);
+    }
+  } else {
+    if(f) f.inner.animate([{transform:'scale(1.06)'},{transform:'scale(1)'}], {duration:220, easing:'ease-out'});
+  }
+
+  state.order.forEach((id,j)=>{ if(cards[id]) cards[id].lastIdx = j; });
+  // remaining cards glide to the closed-up order (wave from the removed spot)
+  assignTargets(state.order, now, {from: removedAt, k: k, ms: params.stagger});
+  afterLanding();
+}
+
+/* ============================================================
+   10. effects
+   ============================================================ */
+function pop(c, delay, dur, peak){
+  c.inner.animate([
+    {transform:`scale(${peak})`},
+    {transform:'scale(.978)', offset:.45},
+    {transform:'scale(1.012)', offset:.8},
+    {transform:'scale(1)'}
+  ], {duration:dur, delay:delay||0, easing:'cubic-bezier(.22,1.26,.36,1)'});
+}
+function ringAt(x, y, size, delay, opacity){
+  const r = document.createElement('div');
+  r.className = 'ring';
+  r.style.width = r.style.height = size+'px';
+  r.style.left = (x - size/2)+'px'; r.style.top = (y - size/2)+'px';
+  ringsEl.append(r);
+  const a = r.animate([
+    {transform:'scale(.52)', opacity: opacity==null ? .55 : opacity},
+    {transform:'scale(1.28)', opacity: 0}
+  ], {duration:660, delay:delay||0, easing:'cubic-bezier(.2,.7,.3,1)', fill:'forwards'});
+  a.onfinish = ()=> r.remove();
+}
+function ringOnCard(c, size, delay, opacity){
+  const r = document.createElement('div');
+  r.className = 'ring';
+  r.style.width = r.style.height = size+'px';
+  r.style.left = ((layout.cell - size)/2)+'px';
+  r.style.top  = ((layout.cell - size)/2)+'px';
+  r.style.zIndex = '6';
+  c.el.append(r);
+  const a = r.animate([
+    {transform:'scale(.52)', opacity: opacity==null ? .55 : opacity},
+    {transform:'scale(1.28)', opacity: 0}
+  ], {duration:660, delay:delay||0, easing:'cubic-bezier(.2,.7,.3,1)', fill:'forwards'});
+  a.onfinish = ()=> r.remove();
+}
+function sparksOnCard(c){
+  const n = 7, cell = layout.cell, cx = cell/2, cy = cell/2;
+  for(let i=0;i<n;i++){
+    const s = document.createElement('div');
+    const size = 4 + (i%3);
+    s.style.cssText = `position:absolute;left:${cx-size/2}px;top:${cy-size/2}px;width:${size}px;height:${size}px;border-radius:50%;background:#ffd98a;box-shadow:0 0 8px rgba(245,184,46,.9);z-index:6;pointer-events:none`;
+    c.el.append(s);
+    const ang = (i/n)*Math.PI*2 + 0.4;
+    const dist = cell*(0.55 + (i%2)*0.22);
+    const a = s.animate([
+      {transform:'translate(0,0) scale(1)', opacity:1},
+      {transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist - 6}px) scale(.2)`, opacity:0}
+    ], {duration:560, easing:'cubic-bezier(.1,.7,.2,1)'});
+    a.onfinish = ()=> s.remove();
+  }
+}
+function sparks(x, y){
+  const n = 7;
+  for(let i=0;i<n;i++){
+    const s = document.createElement('div');
+    const size = 4 + (i%3);
+    s.style.cssText = `position:absolute;left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;border-radius:50%;background:#ffd98a;box-shadow:0 0 8px rgba(245,184,46,.9);z-index:4`;
+    ringsEl.append(s);
+    const ang = (i/n)*Math.PI*2 + 0.4;
+    const dist = layout.cell*(0.55 + (i%2)*0.22);
+    const a = s.animate([
+      {transform:'translate(0,0) scale(1)', opacity:1},
+      {transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist - 6}px) scale(.2)`, opacity:0}
+    ], {duration:560, easing:'cubic-bezier(.1,.7,.2,1)'});
+    a.onfinish = ()=> s.remove();
+  }
+}
+
+/* ============================================================
+   11. per-frame engine
+   ============================================================ */
+function stepCard(c, now, dt){
+  if(now < c.waveAt) return false;
+  const p = params;
+  step(c.px, c.tx, dt, p.cardW, p.cardZ);
+  step(c.py, c.ty, dt, p.cardW, p.cardZ);
+  const sp = Math.hypot(c.px.v, c.py.v);
+  const ts = 1 + (p.stretch ? Math.min(sp/16000, 1) * 0.035 : 0);
+  c.s += (ts - c.s) * Math.min(1, dt*18);
+
+  if(Math.abs(c.px.x-c.tx) < 0.12 && Math.abs(c.py.x-c.ty) < 0.12 && Math.abs(c.px.v) < 3 && Math.abs(c.py.v) < 3){
+    if(c.settled) return false;
+    c.px.x = c.tx; c.py.x = c.ty; c.px.v = c.py.v = 0; c.s = 1; c.settled = true;
+    writeCard(c, true);
+    return false;
+  }
+  c.settled = false;
+  writeCard(c);
+  return true;
+}
+
+function stepDeck(now, dt){
+  const p = params;
+  const k = 1 - Math.exp(-dt / p.followTau);
+  const ox = drag.x, oy = drag.y;
+  drag.x += (drag.tx - drag.x) * k;
+  drag.y += (drag.ty - drag.y) * k;
+  const ivx = (drag.x - ox)/dt, ivy = (drag.y - oy)/dt;
+  const kv = 1 - Math.exp(-dt / 0.06);
+  drag.vx += (ivx - drag.vx) * kv; drag.vy += (ivy - drag.vy) * kv;
+
+  const tt = clamp(HOLD_TILT + drag.vx * p.tiltGain, -p.maxTilt, p.maxTilt);
+  step(drag.rot, tt, dt, p.tiltW, p.tiltZ);
+  step(drag.sc, drag.hoverFolder ? 1.03 : 1.065, dt, 22, 0.55);
+  drag.lift += (1 - drag.lift) * (1 - Math.exp(-dt / 0.09));
+  renderDeck();
+
+  if(drag.gapChangedAt && now - drag.gapChangedAt > 420){
+    drag.gapChangedAt = 0;
+    if(drag.active) setPhase('move');
+  }
+}
+
+function renderDeck(){
+  const p = params, cell = layout.cell;
+  const g0 = drag.ghosts[0];
+  if(g0){
+    g0.el.style.transformOrigin = `${drag.grab.x.toFixed(1)}px ${drag.grab.y.toFixed(1)}px`;
+    g0.el.style.transform = `translate3d(${drag.x.toFixed(2)}px,${drag.y.toFixed(2)}px,0) rotate(${drag.rot.x.toFixed(2)}deg) scale(${drag.sc.x.toFixed(4)})`;
+    const sh = drag.lift;
+    g0.el.style.boxShadow = `0 ${(8+15*sh).toFixed(1)}px ${(20+34*sh).toFixed(1)}px rgba(0,0,0,${(0.30+0.30*sh).toFixed(2)}), 0 2px 6px rgba(0,0,0,.35)`;
+    g0.last = {x:drag.x, y:drag.y, s:drag.sc.x, r:drag.rot.x};
+  }
+  const trail = p.trail/1000;
+  for(let i=1;i<drag.ghosts.length;i++){
+    const g = drag.ghosts[i];
+    const lagX = clamp(drag.vx * trail * (i+1), -MAX_TRAIL, MAX_TRAIL);
+    const lagY = clamp(drag.vy * trail * (i+1), -MAX_TRAIL, MAX_TRAIL);
+    const x = drag.x + STACK_X[i] - lagX;
+    const y = drag.y + STACK_Y[i] - lagY;
+    const s = STACK_S[i] * drag.sc.x;
+    const r = (drag.rot.x >= 0 ? 1 : -1) * STACK_R[i] * 0.35 + drag.rot.x * 0.6;
+    g.el.style.transformOrigin = '50% 50%';
+    g.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+    g.last = {x, y, s, r};
+  }
+  if(drag.glow){
+    const sp = Math.hypot(drag.vx, drag.vy);
+    const size = cell * 2.2;
+    drag.glow.style.width = size+'px'; drag.glow.style.height = size+'px';
+    drag.glow.style.transform = `translate3d(${(drag.x + cell/2 - size/2).toFixed(1)}px,${(drag.y + cell/2 - size/2).toFixed(1)}px,0)`;
+    drag.glow.style.opacity = p.socket ? String(0.30 + Math.min(sp/2600, 0.45)) : '0';
+  }
+  // HUD
+  const lag = Math.round(clamp(Math.abs(drag.vx)*p.followTau, -99, 99));
+  hudEl.textContent = `tilt ${drag.rot.x.toFixed(1)}°  ·  scale ${drag.sc.x.toFixed(3)}  ·  v ${Math.round(drag.vx)} px/s  ·  trail ${Math.round(clamp(Math.abs(drag.vx)*trail,0,MAX_TRAIL))} px  ·  follow ${p.followMs} ms`;
+}
+
+let lastT = 0;
+function frame(now){
+  const dt = lastT ? Math.min(0.04, (now - lastT)/1000) : 0.016;
+  lastT = now;
+  for(const id in cards) stepCard(cards[id], now, dt);
+  if(drag.active){
+    stepDeck(now, dt);
+    if(drag.gapChangedAt === 0 && drag.ghosts.length && performance.now() - drag.startT > 130 && phaseNow === 'pick') setPhase('move');
+  } else if(landing.active){
+    stepLanding(now, dt);
+  } else if(collect.active){
+    stepCollect(now, dt);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   12. phases + hints
+   ============================================================ */
+let phaseNow = '';
+function setPhase(p){
+  if(phaseNow === p) return;
+  phaseNow = p;
+  document.querySelectorAll('.phase').forEach(el=> el.classList.toggle('on', el.dataset.p === p));
+}
+
+/* ============================================================
+   13. manual pointer input
+   ============================================================ */
+cardsEl.addEventListener('pointerdown', (e)=>{
+  if(e.button !== 0 || drag.active || landing.active || collect.active) return;
+  const el = e.target.closest ? e.target.closest('.card') : null;
+  if(!el) return;
+  cancelAuto();
+  pend = {id: el.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el};
+  el.classList.add('pressed');
+  try{ el.setPointerCapture(e.pointerId); }catch(_){}
+});
+
+window.addEventListener('pointermove', (e)=>{
+  if(pend && !drag.active){
+    if(Math.hypot(e.clientX - pend.x, e.clientY - pend.y) > 5){
+      const p = pend; pend = null;
+      p.el.classList.remove('pressed');
+      let batch = [p.id];
+      if(state.multi){
+        const i = state.order.indexOf(p.id);
+        const nonFolder = state.order.filter(id=>!items[id].folder || id===p.id);
+        const at = nonFolder.indexOf(p.id);
+        batch = [p.id];
+        for(let j=1;j<3 && at+j<nonFolder.length;j++){
+          if(!items[nonFolder[at+j]].folder) batch.push(nonFolder[at+j]);
+        }
+        // only consecutive-in-order cards
+        batch = state.order.slice(state.order.indexOf(p.id), state.order.indexOf(p.id) + Math.min(3, state.order.length - state.order.indexOf(p.id)));
+      }
+      drag.startT = performance.now();
+      beginDrag(p.id, batch, p.x, p.y, false);
+      drag.pointerId = e.pointerId;
+      pointerTo(e.clientX, e.clientY);
+    }
+  } else if(drag.active && drag.pointerId === e.pointerId){
+    pointerTo(e.clientX, e.clientY);
+  }
+});
+
+window.addEventListener('pointerup', (e)=>{
+  if(pend){
+    const el = pend.el; el.classList.remove('pressed'); pend = null;
+    if(cards[el.dataset.id]) pop(cards[el.dataset.id], 0, 150, 0.97);
+    return;
+  }
+  if(drag.active && (drag.pointerId === null || drag.pointerId === e.pointerId)){
+    if(drag.pointerId !== null) pointerTo(e.clientX, e.clientY);
+    releaseDrag(false);
+    drag.pointerId = null;
+  }
+});
+window.addEventListener('pointercancel', ()=>{
+  pend = null;
+  if(drag.active) releaseDrag(true);
+});
+
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape'){
+    if(drag.active){ cancelAuto(); releaseDrag(true); }
+    else if(auto.running){ cancelAuto(); }
+  }
+});
+
+/* ============================================================
+   14. autopilot demo
+   ============================================================ */
+const auto = { run:0, running:false, cur:{x:0,y:0} };
+
+function cancelAuto(){
+  if(auto.running || auto.run){
+    auto.run++;
+    auto.running = false;
+    cursorEl.classList.remove('on','down');
+    clearChips();
+  }
+}
+function cursorOn(){
+  cursorEl.classList.add('on');
+  const sr = stage.getBoundingClientRect();
+  auto.cur.x = sr.left + sr.width*0.5; auto.cur.y = sr.top + sr.height*0.5;
+  cursorEl.style.transform = `translate3d(${auto.cur.x}px,${auto.cur.y}px,0)`;
+}
+function setCursor(x,y){
+  auto.cur.x = x; auto.cur.y = y;
+  cursorEl.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+  if(drag.active) pointerTo(x, y);
+}
+async function glideTo(x, y, ms, arc, run){
+  const x0 = auto.cur.x, y0 = auto.cur.y;
+  const dx = x-x0, dy = y-y0, len = Math.hypot(dx,dy) || 1;
+  const nx = -dy/len, ny = dx/len;
+  const t0 = performance.now();
+  for(;;){
+    if(run !== auto.run) return false;
+    const t = Math.min(1, (performance.now() - t0)/ms);
+    const e = t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+    const b = Math.sin(Math.PI*e) * arc;
+    setCursor(x0 + dx*e + nx*b, y0 + dy*e + ny*b);
+    if(t >= 1) break;
+    await nextFrame();
+  }
+  return run === auto.run;
+}
+function blockCenterWin(g, k){
+  const r0 = slotRect(g), r1 = slotRect(clamp(g+k-1, 0, MAXN-1));
+  const cx = (r0.x + r1.x + r1.w)/2, cy = (r0.y + r1.y + r1.h)/2;
+  const sr = stage.getBoundingClientRect();
+  return {x: sr.left + cx, y: sr.top + cy};
+}
+async function waitIdle(){
+  while(drag.active || landing.active || collect.active) await sleep(40);
+  await sleep(140);
+}
+
+async function dragTo(run, batch, grabId, hoverId, dest, cancel){
+  const c0 = centerOf(grabId);
+  // approach from upper-left with a small arc
+  if(!await glideTo(c0.x - 26, c0.y - 16, 380, -12, run)) return;
+  if(!await glideTo(c0.x, c0.y, 170, 0, run)) return;
+  if(run !== auto.run) return;
+  cursorEl.classList.add('down');
+  beginDrag(grabId, batch, auto.cur.x, auto.cur.y, true);
+  await sleep(150);
+  if(run !== auto.run) return;
+
+  if(hoverId){
+    const f = centerOf(hoverId);
+    if(!await glideTo(f.x, f.y, 820, -28, run)) return;
+    await sleep(520);
+  } else if(dest){
+    if(!await glideTo(dest.x, dest.y, 880, -34, run)) return;
+    await sleep(300);
+  }
+  if(run !== auto.run) return;
+  cursorEl.classList.remove('down');
+  releaseDrag(!!cancel);
+  drag.pointerId = null;
+  await sleep(620);
+}
+
+async function scnReorder(run){
+  const id = cards['editor'] ? 'editor' : state.order.find(x=>!items[x].folder);
+  if(!id) return;
+  await dragTo(run, [id], id, null, blockCenterWin(0, 1), false);
+}
+async function scnMulti(run){
+  const free = state.order.filter(x=>!items[x].folder);
+  if(free.length < 4) return;
+  const batch = free.slice(4, 7);
+  await dragTo(run, batch, batch[1], null, blockCenterWin(1, 3), false);
+}
+async function scnFolder(run){
+  const src = state.order.find(x=>!items[x].folder);
+  const folder = state.order.find(x=>items[x].folder);
+  if(!src || !folder) return;
+  await dragTo(run, [src], src, folder, null, false);
+  await sleep(300);
+}
+async function scnCancel(run){
+  const free = state.order.filter(x=>!items[x].folder);
+  const id = free[Math.min(2, free.length-1)];
+  if(!id) return;
+  const sr = stage.getBoundingClientRect();
+  await dragTo(run, [id], id, null, {x: sr.right - 42, y: sr.bottom - 38}, true);
+}
+
+function clearChips(){ document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); }
+
+async function runScenario(kind){
+  if(drag.active) releaseDrag(true);
+  const run = ++auto.run;
+  auto.running = true;
+  clearChips();
+  if(kind !== 'all'){
+    const chip = document.querySelector(`.chip[data-scn="${kind}"]`);
+    if(chip) chip.classList.add('active');
+  }
+  cursorOn();
+  await waitIdle();
+  if(run !== auto.run) return;
+  resetBoard();
+  await sleep(140);
+  cursorEl.classList.add('on');
+
+  if(kind === 'reorder' || kind === 'all') await scnReorder(run);
+  if(kind === 'multi'   || kind === 'all') await scnMulti(run);
+  if(kind === 'folder'  || kind === 'all') await scnFolder(run);
+  if(kind === 'cancel'  || kind === 'all') await scnCancel(run);
+
+  if(run === auto.run){
+    await sleep(400);
+    auto.running = false;
+    cursorEl.classList.remove('on','down');
+    clearChips();
+    setPhase('idle');
+    hintEl.innerHTML = IDLE_HINT;
+  }
+}
+
+/* ============================================================
+   15. UI wiring
+   ============================================================ */
+document.querySelectorAll('.chip').forEach(ch=>{
+  ch.addEventListener('click', ()=>{
+    const kind = ch.dataset.scn;
+    cancelAuto();
+    setTimeout(()=>runScenario(kind), 30);
+  });
+});
+
+document.getElementById('seg').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const lively = btn.dataset.mode === 'lively';
+  if(lively === state.lively) return;
+  state.lively = lively;
+  document.querySelectorAll('#seg button').forEach(b=> b.classList.toggle('on', b === btn));
+  cancelAuto();
+  if(drag.active) releaseDrag(true);
+  refreshParams();
+  // switch the indicator representation right away
+  padsEl.innerHTML=''; padEls=[]; padKind=null;
+  if(drag.active && drag.gap !== null) showPads(drag.gap, drag.batch.length);
+  hintEl.textContent = lively
+    ? 'حالت پویا: فنر با اضافه‌جهش کم، جای خالی مغناطیسی، موج و حلقه‌ی فرود.'
+    : 'حالت کلاسیک: همان رفتار فعلی برنامه — دنبال کردن با تأخیر، نوار باریک، محو شدن دیگ.';
+  clearTimeout(auto.hintT);
+  auto.hintT = setTimeout(()=>{ if(!drag.active && !auto.running) hintEl.innerHTML = IDLE_HINT; }, 4200);
+});
+
+document.getElementById('btnPanel').addEventListener('click', ()=>{
+  document.getElementById('panel').classList.toggle('hide');
+});
+
+function bindRange(id, outId, fmt, set){
+  const inp = document.getElementById(id), out = document.getElementById(outId);
+  const upd = ()=>{ const v = parseFloat(inp.value); out.textContent = fmt(v); set(v); refreshParams(); };
+  inp.addEventListener('input', upd);
+}
+bindRange('sZ',  'oZ',  v=>v.toFixed(2), v=> q.zeta = v);
+bindRange('sSt', 'oSt', v=>v.toFixed(0)+' ms', v=> q.stagger = v);
+bindRange('sTi', 'oTi', v=>v.toFixed(3), v=> q.tiltGain = v);
+bindRange('sTr', 'oTr', v=>v.toFixed(0)+' ms', v=> q.trail = v);
+bindRange('sMg', 'oMg', v=>v.toFixed(2), v=> q.magnet = v);
+
+document.getElementById('multiChk').addEventListener('change', (e)=>{
+  state.multi = e.target.checked;
+});
+
+let ro = null;
+if(typeof ResizeObserver !== 'undefined'){
+  ro = new ResizeObserver(()=>{
+    if(drag.active || landing.active || collect.active) return;
+    computeLayout();
+    state.order.forEach((id, j)=>{
+      const c = cards[id]; if(!c) return;
+      const r = slotRect(j);
+      c.tx = r.x; c.ty = r.y; c.px.x = r.x; c.py.x = r.y; c.px.v = c.py.v = 0; c.wx = NaN;
+      writeCard(c);
+    });
+  });
+  ro.observe(stage);
+}
+
+/* ============================================================
+   16. init
+   ============================================================ */
+refreshParams();
+resetBoard();
+requestAnimationFrame(frame);
+// first paint: if the stage was 0x0 during reset (hidden pane), re-layout once
+setTimeout(()=>{ computeLayout(); state.order.forEach((id,j)=>{ const c = cards[id]; if(!c) return; const r = slotRect(j); c.tx=r.x; c.ty=r.y; c.px.x=r.x; c.py.x=r.y; c.wx=NaN; writeCard(c); }); }, 60);
+
+})();
+</script>
+</body>
+</html>

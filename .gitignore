@@ -1,1 +1,22 @@
 /.vs
+**/bin/
+**/obj/
+**/.vs/
+*.user
+*.suo
+AppPackages/
+Package.StoreAssociation.xml
+*.appxrecipe
+
+# --- local-only files (not part of the published source) ---
+# Offline toolchain/build entry points that point at this machine's prerequisite kit;
+# GitHub Actions restores from nuget.org and builds with the official .NET SDK instead.
+nuget.config
+Directory.Build.targets
+build.ps1
+.build/
+_diag/
+_build.log
+_restore.log
+build.log
+build.err.log

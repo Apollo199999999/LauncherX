@@ -10,6 +10,69 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!--  Other merged dictionaries here  -->
             </ResourceDictionary.MergedDictionaries>
+
+            <!--  Bundle the MiSans font so it is available by family name  -->
+            <FontFamily x:Key="MiSansFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+
+            <!--  FONT FIX (user: fonts not applied): override the WinUI typography resources at
+                  app level so every control defaults to MiSans from the first frame. The
+                  ApplyFromSettings code re-applies these when the user picks a different font.  -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="BodyStrongTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="CaptionTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="DisplayTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="HeaderTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="SubtitleTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="TitleTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="BodyTextBlockFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+            <FontFamily x:Key="PivotHeaderItemFontFamily">ms-appx:///Resources/MiSans.ttf#MiSans</FontFamily>
+
+            <!--  ROUNDED CONTEXT MENUS + NO BOTTOM LINE (user requests #5/#6). The default
+                  MenuFlyoutPresenter template renders the menu inside a Border and WinUI draws
+                  an elevation shadow popup underneath that peeks out as a 1-2px line at the
+                  bottom edge (and around rounded corners). This custom template has BorderThickness=0
+                  and NO shadow host — the menu card is the only thing rendered. CornerRadius 8
+                  keeps the rounded corners.  -->
+            <CornerRadius x:Key="OverlayCornerRadius">8,8,8,8</CornerRadius>
+            <Style TargetType="MenuFlyoutPresenter">
+                <Setter Property="Background" Value="{ThemeResource MenuFlyoutPresenterBackground}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="{StaticResource MenuFlyoutPresenterThemePadding}" />
+                <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ScrollViewer.VerticalScrollMode" Value="Auto" />
+                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+                <Setter Property="ScrollViewer.IsHorizontalRailEnabled" Value="False" />
+                <Setter Property="ScrollViewer.IsVerticalRailEnabled" Value="False" />
+                <Setter Property="ScrollViewer.ZoomMode" Value="Disabled" />
+                <Setter Property="MinWidth" Value="{ThemeResource FlyoutThemeMinWidth}" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuFlyoutPresenter">
+                            <Border
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="8"
+                                BackgroundSizing="InnerBorderEdge">
+                                <ScrollViewer
+                                    Margin="{TemplateBinding Padding}"
+                                    HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                    VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                    IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                    IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                    ZoomMode="{TemplateBinding ScrollViewer.ZoomMode}">
+                                    <ItemsPresenter />
+                                </ScrollViewer>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!--  Other app resources here  -->
         </ResourceDictionary>
     </Application.Resources>

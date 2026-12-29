@@ -1,0 +1,147 @@
+name: Build & Release
+
+# Builds the WinUI 3 app for every platform the upstream project ships releases for
+# (x86, x64, arm64), wraps each publish output in an Inno Setup installer
+# (LauncherX_<version>_<arch>_Setup.exe) and publishes them as a GitHub Release.
+#   - push to master / manual run -> release tagged v<Version from csproj>, updated in place
+#   - push of a v* tag           -> release for that tag
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  build-installer:
+    name: Build ${{ matrix.arch }} installer
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            rid: win-x64
+            arch_allowed: x64compatible
+            arch_mode: x64compatible
+          - arch: x86
+            platform: x86
+            rid: win-x86
+            arch_allowed: x86compatible
+            arch_mode: ''
+          - arch: arm64
+            platform: ARM64
+            rid: win-arm64
+            arch_allowed: arm64
+            arch_mode: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version from csproj
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content -Raw LauncherXWinUI/LauncherXWinUI.csproj
+          $full = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          # 4.0.0.0 -> 4.0.0 (same rule the About page uses)
+          $short = $full -replace '\.\d+$', ''
+          "version=$short" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Publish (${{ matrix.rid }}, self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish LauncherXWinUI/LauncherXWinUI.csproj `
+            -c Release `
+            -r ${{ matrix.rid }} `
+            -p:Platform=${{ matrix.platform }} `
+            --self-contained true `
+            -p:PublishProfile= `
+            -p:PublishTrimmed=false `
+            -p:PublishReadyToRun=false `
+            -p:DebugType=none `
+            -o publish/${{ matrix.arch }}
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        env:
+          APP_ARCH: ${{ matrix.arch }}
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          ARCH_ALLOWED: ${{ matrix.arch_allowed }}
+          ARCH_MODE: ${{ matrix.arch_mode }}
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          $pub = (Resolve-Path "publish/$env:APP_ARCH").Path
+          & $iscc "/DAppArch=$env:APP_ARCH" "/DAppVersion=$env:APP_VERSION" "/DPublishDir=$pub" "/DArchAllowed=$env:ARCH_ALLOWED" "/DArchMode=$env:ARCH_MODE" 'Setup\LauncherX.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          $out = "dist\LauncherX_$($env:APP_VERSION)_$($env:APP_ARCH)_Setup.exe"
+          if (-not (Test-Path $out)) { throw "installer not found: $out" }
+          Get-Item $out | Select-Object Name, Length
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.arch }}
+          path: dist/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build-installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+
+      - name: Read version from csproj
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content -Raw LauncherXWinUI/LauncherXWinUI.csproj
+          $full = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          $short = $full -replace '\.\d+$', ''
+          "version=$short" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Create or update GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          ls -l dist
+          TAG="$GITHUB_REF_NAME"
+          case "$TAG" in v*) ;; *) TAG="v$APP_VERSION" ;; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.exe --clobber
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$TAG" dist/*.exe --title "LauncherX $APP_VERSION" --generate-notes
+          else
+            gh release create "$TAG" dist/*.exe --title "LauncherX $APP_VERSION" --target "$GITHUB_SHA" --generate-notes
+          fi

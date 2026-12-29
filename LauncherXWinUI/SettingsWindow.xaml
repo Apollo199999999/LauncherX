@@ -11,16 +11,32 @@
     Title="LauncherX Settings"
     Width="670"
     Height="550"
-    IsAlwaysOnTop="True"
+    MinWidth="500"
+    MinHeight="400"
     IsMaximizable="False"
     IsMinimizable="False"
-    IsResizable="False"
+    IsResizable="True"
     mc:Ignorable="d">
 
     <Grid
         x:Name="Container"
         VerticalAlignment="Stretch"
+        PointerPressed="SettingsRoot_PointerPressed"
         Loaded="Container_Loaded">
+        <Grid.Resources>
+        <!--  SLIDER TOOLTIP FLICKER FIX (user: holding a thumb and dragging, then pressing a
+              second click/touch on the thumb without releasing, made the numeric value bubble
+              blink open/closed rapidly — the thumb loses and re-takes pointer capture and every
+              cycle re-fires DragStarted/DragCompleted, which re-opens the auto-shown thumb
+              tooltip). IsThumbToolTipEnabled=false (official WinUI property) removes the bubble
+              on every slider in this window; the numeric value stays visible in the TextBlock
+              beside each slider instead.  -->
+        <Style TargetType="Slider">
+            <Setter Property="IsThumbToolTipEnabled" Value="False" />
+        </Style>
+        </Grid.Resources>
+
+
         <Grid.Background>
             <!--  Fallback solid colour in case both Mica and Acrylic are unsupported  -->
             <SolidColorBrush
@@ -43,10 +59,16 @@
             Icon="Resources\icon.ico" />
 
         <ScrollViewer
+            x:Name="SettingsScrollViewer"
             Grid.Row="1"
             Margin="10,0,10,0"
             Padding="10,0,10,0"
-            VerticalAlignment="Stretch">
+            VerticalAlignment="Stretch"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollMode="Auto"
+            VerticalScrollBarVisibility="Visible"
+            ZoomMode="Disabled"
+            PointerWheelChanged="SettingsScrollViewer_PointerWheelChanged">
             <StackPanel Orientation="Vertical">
                 <!--  Settings section  -->
                 <TextBlock
@@ -56,7 +78,7 @@
                 <TextBlock
                     Margin="0,5,0,0"
                     FontSize="13"
-                    FontStyle="Italic"
+                    FontStyle="Normal"
                     Opacity="0.7"
                     Text="Settings are automatically saved once modified." />
 
@@ -75,27 +97,57 @@
                     <wct:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE73F;" />
                     </wct:SettingsCard.HeaderIcon>
-                    <Slider
-                        x:Name="ScaleSlider"
-                        Width="220"
-                        Maximum="6.00"
-                        Minimum="0.25"
-                        SmallChange="0.05"
-                        SnapsTo="Ticks"
-                        StepFrequency="0.05"
-                        TickFrequency="0.05"
-                        TickPlacement="None" />
+                    <StackPanel Orientation="Horizontal">
+                        <Slider
+                            x:Name="ScaleSlider"
+                            IsThumbToolTipEnabled="False"
+                            Width="220"
+                            Maximum="6.00"
+                            Minimum="0.25"
+                            SmallChange="0.05"
+                            SnapsTo="Ticks"
+                            StepFrequency="0.05"
+                            TickFrequency="0.05"
+                            TickPlacement="None" />
+                        <TextBlock
+                            x:Name="ScaleValue"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="1.00" />
+                    </StackPanel>
                 </wct:SettingsCard>
 
-                <!--  Header text  -->
+                <!--  Group box corner radius (user request #1)  -->
                 <wct:SettingsCard
                     Margin="0,5,0,0"
-                    Description="Modify the text shown below the search box."
-                    Header="Change header text">
+                    Description="Corner roundness (px) of the translucent group box around created groups."
+                    Header="Group box corner radius">
                     <wct:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE8AC;" />
+                        <FontIcon Glyph="&#xE739;" />
                     </wct:SettingsCard.HeaderIcon>
-                    <TextBox x:Name="ChangeHeaderTextBox" Width="220" />
+                    <StackPanel Orientation="Horizontal">
+                        <Slider
+                            x:Name="GroupCornerRadiusSlider"
+                            IsThumbToolTipEnabled="False"
+                            Width="180"
+                            Maximum="30"
+                            Minimum="0"
+                            SmallChange="1"
+                            SnapsTo="Ticks"
+                            StepFrequency="1"
+                            TickFrequency="1"
+                            TickPlacement="None"
+                            ValueChanged="GroupCornerRadiusSlider_ValueChanged" />
+                        <TextBlock
+                            x:Name="GroupCornerRadiusValue"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="12" />
+                    </StackPanel>
                 </wct:SettingsCard>
 
                 <!--  Fullscreen  -->
@@ -112,35 +164,73 @@
                         OnContent="Yes" />
                 </wct:SettingsCard>
 
-                <!--  Minimalist mode  -->
+                <!--  Group boxes per row (user request #9)  -->
                 <wct:SettingsCard
                     Margin="0,5,0,0"
-                    Description="Hides the header text and unifies the add buttons into a single dropdown."
-                    Header="Minimalist mode">
+                    Description="How many group boxes sit horizontally before wrapping. 1 = single column, 2 = two, etc. Auto fills the row."
+                    Header="Group boxes per row">
                     <wct:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE73F;" />
-                    </wct:SettingsCard.HeaderIcon>
-                    <ToggleSwitch
-                        x:Name="MinimalistModeToggleSwitch"
-                        OffContent="No"
-                        OnContent="Yes" />
-                </wct:SettingsCard>
-
-                <!--  Align GridView  -->
-                <wct:SettingsCard
-                    Margin="0,5,0,0"
-                    Description="Choose how to align the grid where your items are displayed."
-                    Header="Grid alignment">
-                    <wct:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xF0E2;" />
+                        <FontIcon Glyph="&#xE80A;" />
                     </wct:SettingsCard.HeaderIcon>
                     <ComboBox
-                        x:Name="GridAlignComboBox"
-                        Width="150"
-                        SelectedIndex="0">
-                        <x:String>Left</x:String>
-                        <x:String>Center</x:String>
+                        x:Name="GroupColumnsComboBox"
+                        Width="160">
+                        <ComboBoxItem Content="Auto (fill row)" Tag="0" />
+                        <ComboBoxItem Content="1" Tag="1" />
+                        <ComboBoxItem Content="2" Tag="2" />
+                        <ComboBoxItem Content="3" Tag="3" />
+                        <ComboBoxItem Content="4" Tag="4" />
+                        <ComboBoxItem Content="5" Tag="5" />
+                        <ComboBoxItem Content="6" Tag="6" />
+                        <ComboBoxItem Content="7" Tag="7" />
+                        <ComboBoxItem Content="8" Tag="8" />
+                        <ComboBoxItem Content="9" Tag="9" />
+                        <ComboBoxItem Content="10" Tag="10" />
                     </ComboBox>
+                </wct:SettingsCard>
+
+                <!--  Application font family (user request #10)  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="Font family used across LauncherX. MiSans is bundled by default."
+                    Header="Application font">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D2;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="FontFamilyComboBox"
+                        Width="200">
+                        <ComboBoxItem Content="MiSans" Tag="MiSans" />
+                        <ComboBoxItem Content="Segoe UI (Default)" Tag="Segoe UI" />
+                        <ComboBoxItem Content="Tahoma" Tag="Tahoma" />
+                        <ComboBoxItem Content="Arial" Tag="Arial" />
+                    </ComboBox>
+                </wct:SettingsCard>
+
+                <!--  Font size ratio (user request): text size relative to the automatic
+                      card-based size — applies to item tiles and group cards alike.  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="How large the text is drawn relative to the item and group card size. 1.0 = automatic."
+                    Header="Font size ratio">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D2;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Slider
+                            x:Name="FontScaleSlider"
+                            IsThumbToolTipEnabled="False"
+                            Width="220"
+                            Maximum="2.50"
+                            Minimum="0.50"
+                            SmallChange="0.05"
+                            StepFrequency="0.05"
+                            Value="1.0" />
+                        <TextBlock
+                            x:Name="FontScaleValue"
+                            VerticalAlignment="Center"
+                            Text="1.00" />
+                    </StackPanel>
                 </wct:SettingsCard>
 
                 <!--#endregion-->
@@ -177,19 +267,322 @@
                         OnContent="Yes" />
                 </wct:SettingsCard>
 
-                <!--  Minimise after item launch  -->
+                <!--  Minimise after item launch (user request: three switches instead of the
+                      single Yes toggle — Taskbar / System tray / Close group card).  -->
+                <wct:SettingsExpander
+                    Margin="0,5,0,0"
+                    Description="Choose where LauncherX goes after an item is opened, and whether an open group card is closed first."
+                    Header="Minimise on item launch">
+                    <wct:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE944;" />
+                    </wct:SettingsExpander.HeaderIcon>
+                    <wct:SettingsExpander.Items>
+                        <wct:SettingsCard
+                            Description="Minimise to the taskbar after an item is opened."
+                            Header="Taskbar">
+                            <ToggleSwitch
+                                x:Name="MinimiseToTaskbarToggleSwitch"
+                                OffContent="No"
+                                OnContent="Yes" />
+                        </wct:SettingsCard>
+                        <wct:SettingsCard
+                            Description="Minimise to the system tray after an item is opened (LauncherX keeps running in the background)."
+                            Header="System tray">
+                            <ToggleSwitch
+                                x:Name="MinimiseToSystemTrayToggleSwitch"
+                                OffContent="No"
+                                OnContent="Yes" />
+                        </wct:SettingsCard>
+                        <wct:SettingsCard
+                            Description="Before minimising, close the group card dialog if it is open."
+                            Header="Close Group Card">
+                            <ToggleSwitch
+                                x:Name="CloseGroupCardOnLaunchToggleSwitch"
+                                OffContent="No"
+                                OnContent="Yes" />
+                        </wct:SettingsCard>
+                    </wct:SettingsExpander.Items>
+                </wct:SettingsExpander>
+
+                <!--  Close behaviour (Issue #33 feature 6)  -->
                 <wct:SettingsCard
                     Margin="0,5,0,0"
-                    Description="LauncherX will minimise to the taskbar after an item is opened."
-                    Header="Minimise on item launch">
+                    Description="Choose what happens when you click the close button."
+                    Header="When closing LauncherX">
                     <wct:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE944;" />
+                        <FontIcon Glyph="&#xE8BB;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="CloseBehaviourComboBox"
+                        Width="200"
+                        SelectedIndex="0">
+                        <x:String>Minimise to system tray</x:String>
+                        <x:String>Exit the program completely</x:String>
+                    </ComboBox>
+                </wct:SettingsCard>
+
+                <!--  Add files: keep file extension in display name (Issue #33/9)  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="Show the file extension (e.g. .exe) in item names. Turn off to hide extensions."
+                    Header="Show file extensions">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8A5;" />
                     </wct:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="MinimiseOnItemLaunchToggleSwitch"
+                        x:Name="ShowExtensionsToggleSwitch"
                         OffContent="No"
                         OnContent="Yes" />
                 </wct:SettingsCard>
+
+                <!--  Open items on double-click (Issue #33/13)  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="Open shortcuts with a double-click instead of a single click."
+                    Header="Open on double-click">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE962;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <ToggleSwitch
+                        x:Name="DoubleClickToggleSwitch"
+                        OffContent="No"
+                        OnContent="Yes" />
+                </wct:SettingsCard>
+
+                <!--  Rebuild icon cache (Issue #33/2)  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="If some icons look wrong or missing, clear the icon cache so they are rebuilt on next launch."
+                    Header="Refresh icons">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE895;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <Button
+                        x:Name="RecacheIconsBtn"
+                        Click="RecacheIconsBtn_Click"
+                        Content="Rebuild icon cache" />
+                </wct:SettingsCard>
+
+                <!--#endregion-->
+
+                <!--#region Search-->
+                <TextBlock
+                    Margin="0,15,0,0"
+                    FontSize="18"
+                    FontWeight="Bold"
+                    Text="Search" />
+
+                <!--  Search result sort order (Issue #33/4)  -->
+                <wct:SettingsCard
+                    Margin="0,10,0,0"
+                    Description="Drag to reorder how search result categories are grouped."
+                    Header="Search result order">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8CB;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <ListView
+                        x:Name="SearchSortListView"
+                        Width="220"
+                        AllowDrop="True"
+                        CanDragItems="True"
+                        IsItemClickEnabled="False"
+                        SelectionMode="None"
+                        DragItemsStarting="SearchSortListView_DragItemsStarting"
+                        DragOver="SearchSortListView_DragOver"
+                        Drop="SearchSortListView_Drop">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="14" Glyph="&#xE700;" />
+                                    <TextBlock Text="{Binding}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </wct:SettingsCard>
+
+                <!--#endregion-->
+
+                <!--#region Backup-->
+                <TextBlock
+                    Margin="0,15,0,0"
+                    FontSize="18"
+                    FontWeight="Bold"
+                    Text="Backup" />
+
+                <!--  Enable auto backup  -->
+                <wct:SettingsCard
+                    Margin="0,10,0,0"
+                    Description="Periodically back up your settings and items automatically to a zip file."
+                    Header="Enable automatic backup">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8F7;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <ToggleSwitch
+                        x:Name="AutoBackupToggleSwitch"
+                        OffContent="No"
+                        OnContent="Yes" />
+                </wct:SettingsCard>
+
+                <!--  Backup interval (user request: friendly presets from every minute to monthly)  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Header="Backup interval">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE823;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <wct:SettingsCard.Description>
+                        <StackPanel Orientation="Vertical">
+                            <TextBlock Text="How often an automatic backup is created." TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="BackupIntervalHint"
+                                Margin="0,3,0,0"
+                                Opacity="0.75"
+                                FontSize="12"
+                                TextWrapping="Wrap"
+                                Text="" />
+                        </StackPanel>
+                    </wct:SettingsCard.Description>
+                    <!--  CUSTOM INTERVAL (user request #9): pick a unit (hour/day/week) and any
+                          number — e.g. unit=day, number=3 → every 3 days.  -->
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Text="Every" />
+                        <NumberBox
+                            x:Name="BackupIntervalNumberBox"
+                            Width="90"
+                            Maximum="999"
+                            Minimum="1"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Hidden"
+                            Value="1" />
+                        <ComboBox
+                            x:Name="BackupIntervalUnitComboBox"
+                            Width="130"
+                            SelectedIndex="1">
+                            <ComboBoxItem Content="minute(s)" Tag="1" />
+                            <ComboBoxItem Content="hour(s)" Tag="60" />
+                            <ComboBoxItem Content="day(s)" Tag="1440" />
+                            <ComboBoxItem Content="week(s)" Tag="10080" />
+                        </ComboBox>
+                    </StackPanel>
+                </wct:SettingsCard>
+
+                <!--  Backup max count  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="Maximum number of backups to keep. The oldest is removed once exceeded."
+                    Header="Number of backups to keep">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8FD;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <NumberBox
+                        x:Name="BackupMaxCountNumberBox"
+                        Width="150"
+                        Maximum="100"
+                        Minimum="1"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        Value="5" />
+                </wct:SettingsCard>
+
+                <!--  Backup location (Issue #33/7). The REAL backup path is shown UNDER the
+                      description (user request) — the card's Description hosts a StackPanel with
+                      the description text plus the live path.  -->
+                <wct:SettingsCard
+                    x:Name="BackupLocationCard"
+                    Margin="0,5,0,0"
+                    Header="Backup location">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <wct:SettingsCard.Description>
+                        <StackPanel Orientation="Vertical">
+                            <TextBlock Text="Where backups are saved. Leave default to use the app data folder." TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="BackupLocationPathTextBlock"
+                                Margin="0,3,0,0"
+                                Opacity="0.75"
+                                FontSize="12"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap">
+                                <ToolTipService.ToolTip>
+                                    <TextBlock x:Name="BackupLocationPathToolTip" Text="" />
+                                </ToolTipService.ToolTip>
+                            </TextBlock>
+                        </StackPanel>
+                    </wct:SettingsCard.Description>
+                    <StackPanel Orientation="Horizontal">
+                        <Button
+                            x:Name="ChooseBackupLocationBtn"
+                            Click="ChooseBackupLocationBtn_Click"
+                            Content="Change" />
+                        <Button
+                            x:Name="OpenBackupLocationBtn"
+                            Margin="10,0,0,0"
+                            Click="OpenBackupLocationBtn_Click"
+                            Content="Open location" />
+                        <Button
+                            x:Name="ResetBackupLocationBtn"
+                            Margin="10,0,0,0"
+                            Click="ResetBackupLocationBtn_Click"
+                            Content="Reset" />
+                    </StackPanel>
+                </wct:SettingsCard>
+
+                <!--  Backup / restore (one unified zip format)  -->
+                <wct:SettingsCard
+                    Margin="0,5,0,0"
+                    Description="Create a backup now, or restore your settings and items from a backup file (userSettings.json + Files).">
+                    <wct:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xEDB5;" />
+                    </wct:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal">
+                        <ProgressRing
+                            x:Name="BackupProgressRing"
+                            Margin="0,0,10,0"
+                            IsActive="False" />
+                        <Button
+                            x:Name="BackupNowBtn"
+                            Click="BackupNowBtn_Click"
+                            Content="Back up now" />
+                        <Button
+                            x:Name="RestoreBackupBtn"
+                            Margin="10,0,0,0"
+                            Click="RestoreBackupBtn_Click"
+                            Content="Restore backup" />
+                    </StackPanel>
+                </wct:SettingsCard>
+
+                <!--  Backup InfoBars  -->
+                <StackPanel Margin="0,5,0,0" Orientation="Vertical">
+                    <InfoBar
+                        x:Name="BackupSuccessInfoBar"
+                        Title="Backup created"
+                        IsOpen="False"
+                        Message="A backup was successfully created."
+                        Severity="Success" />
+                    <InfoBar
+                        x:Name="BackupFailInfoBar"
+                        Title="Backup failed"
+                        IsOpen="False"
+                        Message="Could not create a backup. Please try again later."
+                        Severity="Error" />
+                    <InfoBar
+                        x:Name="RestoreSuccessInfoBar"
+                        Title="Data restored"
+                        IsOpen="False"
+                        Message="Your settings and items were successfully restored."
+                        Severity="Success" />
+                    <InfoBar
+                        x:Name="RestoreFailInfoBar"
+                        Title="Restore failed"
+                        IsOpen="False"
+                        Message="Could not restore the selected file. Check that it is a valid LauncherX backup."
+                        Severity="Error" />
+                </StackPanel>
 
                 <!--#endregion-->
 
@@ -253,53 +646,6 @@
                         Message="Please check your internet connection, or try again later."
                         Severity="Error" />
                 </StackPanel>
-
-                <!--#endregion-->
-
-                <!--#region Import/Export data-->
-                <TextBlock
-                    Margin="0,15,0,0"
-                    FontSize="18"
-                    FontWeight="Bold"
-                    Text="Import / Export data" />
-
-                <wct:SettingsCard
-                    Margin="0,10,0,0"
-                    Description="Clears existing user data and imports LauncherX settings and items from the selected file."
-                    Header="Import user data">
-                    <wct:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE8B5;" />
-                    </wct:SettingsCard.HeaderIcon>
-                    <StackPanel Orientation="Horizontal">
-                        <ProgressRing
-                            x:Name="ImportProgressRing"
-                            Margin="0,0,10,0"
-                            IsActive="False" />
-                        <Button
-                            x:Name="ImportDataBtn"
-                            Click="ImportDataBtn_Click"
-                            Content="Import data" />
-                    </StackPanel>
-                </wct:SettingsCard>
-
-                <wct:SettingsCard
-                    Margin="0,5,0,0"
-                    Description="Export LauncherX settings and items to a file."
-                    Header="Export user data">
-                    <wct:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xEDE1;" />
-                    </wct:SettingsCard.HeaderIcon>
-                    <StackPanel Orientation="Horizontal">
-                        <ProgressRing
-                            x:Name="ExportProgressRing"
-                            Margin="0,0,10,0"
-                            IsActive="False" />
-                        <Button
-                            x:Name="ExportDataBtn"
-                            Click="ExportDataBtn_Click"
-                            Content="Export data" />
-                    </StackPanel>
-                </wct:SettingsCard>
 
                 <!--#endregion-->
 

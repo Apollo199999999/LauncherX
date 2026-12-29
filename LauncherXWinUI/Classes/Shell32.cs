@@ -39,7 +39,19 @@ namespace LauncherXWinUI.Classes
         [DllImport("shell32.dll")]
         public static extern uint SHGetIDListFromObject([MarshalAs(UnmanagedType.IUnknown)] object iUnknown, out IntPtr ppidl);
 
-        [DllImport("Shell32.dll")]
+        // DWM window attributes (Windows 11 22000+): used to switch off the 1-2 px white DWM
+        // border that otherwise frames the borderless fullscreen window.
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        // Used to minimize/restore the Settings window alongside the main window without
+        // stealing activation from the main window's own minimize transition.
+        [DllImport("user32.dll")]
+        public static extern bool ShowWindow(IntPtr hwnd, int nCmdShow);
+
+        // CharSet.Unicode: the ANSI marshalling converted non-ANSI paths (Persian/CJK/emoji) to
+        // '?' and SHGetFileInfo failed on them (blank/wrong icon for every non-image file).
+        [DllImport("Shell32.dll", CharSet = CharSet.Unicode)]
         public static extern IntPtr SHGetFileInfo(
             string pszPath,
             uint dwFileAttributes,
@@ -50,6 +62,55 @@ namespace LauncherXWinUI.Classes
 
         [DllImport("User32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         public static extern bool EnableWindow(IntPtr hWnd, bool bEnable);
+
+        // ================= CURSOR HELPERS (context-menu resize-cursor fix) =================
+
+        [DllImport("User32.dll")]
+        private static extern IntPtr LoadCursor(IntPtr hInstance, IntPtr lpCursorName);
+
+        [DllImport("User32.dll")]
+        private static extern bool SetCursor(IntPtr hCursor);
+
+        // IDC_ARROW = standard arrow cursor resource (MAKEINTRESOURCE(32512)).
+        private static readonly IntPtr IDC_ARROW = new IntPtr(32512);
+
+        /// <summary>
+        /// Forces the standard ARROW cursor for the calling thread (RESIZE-CURSOR FIX:
+        /// right after a context menu opens, the popup's edge grips leave the mouse
+        /// showing the composite SIZE cursor until the next mouse-move; setting the
+        /// arrow explicitly right when the menu opens clears it immediately).
+        /// The cursor set here applies until the next Win32/WPF cursor evaluation
+        /// (any mouse move re-evaluates it as usual).
+        /// </summary>
+        public static void SetArrowCursor()
+        {
+            try
+            {
+                IntPtr arrow = LoadCursor(IntPtr.Zero, IDC_ARROW);
+                if (arrow != IntPtr.Zero)
+                {
+                    SetCursor(arrow);
+                }
+            }
+            catch { }
+        }
+
+        // ================= DRAG GHOST POSITION POLLING (Win32) =================
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("User32.dll")]
+        public static extern bool GetCursorPos(out POINT lpPoint);
+
+        [DllImport("User32.dll")]
+        public static extern bool ScreenToClient(IntPtr hWnd, ref POINT lpPoint);
+
+        // NOTE: GetDpiForWindow is already declared above (returns uint).
 
         [DllImport("wininet.dll")]
         public extern static bool InternetGetConnectedState(out int Description, int ReservedValue);
@@ -82,15 +143,34 @@ namespace LauncherXWinUI.Classes
         // 256*256
         public static IntPtr GetJumboIcon(int iImage)
         {
-            const string IID_IImageList = "46EB5926-582E-4017-9FDF-E8998DAA0950";
             const string IID_IImageList2 = "192B9D83-50FC-457B-90A0-2B82A8B5DAE1";
 
             IImageList spiml = null;
             Guid guil = new Guid(IID_IImageList2);//or IID_IImageList
 
-            Shell32.SHGetImageList(Shell32.SHIL_JUMBO, ref guil, ref spiml);
             IntPtr hIcon = IntPtr.Zero;
-            spiml.GetIcon(iImage, Shell32.ILD_TRANSPARENT | Shell32.ILD_IMAGE, ref hIcon); //
+
+            int hr = Shell32.SHGetImageList(Shell32.SHIL_JUMBO, ref guil, ref spiml);
+            if (hr != 0 || spiml == null)
+            {
+                // SHGetImageList failed — return a null handle rather than dereferencing a null
+                // COM pointer (which used to throw a NullReferenceException per failed icon).
+                return IntPtr.Zero;
+            }
+
+            try
+            {
+                spiml.GetIcon(iImage, Shell32.ILD_TRANSPARENT | Shell32.ILD_IMAGE, ref hIcon); //
+            }
+            finally
+            {
+                // The COM image list is shared system state acquired per call; release it so it
+                // doesn't leak once per icon extraction.
+                if (spiml != null)
+                {
+                    Marshal.ReleaseComObject(spiml);
+                }
+            }
 
             return hIcon;
         }
@@ -110,8 +190,10 @@ namespace LauncherXWinUI.Classes
 
             var value = key?.GetValue(valueName) as byte[];
 
-            // The least significant bit of the 9th byte controls the auto-hide setting																		
-            return value != null && ((value[8] & 0x01) == 1);
+            // The least significant bit of the 9th byte controls the auto-hide setting
+            // (guard the length: a truncated Settings blob used to throw IndexOutOfRangeException
+            // straight from the MainWindow constructor and crash startup).
+            return value != null && value.Length > 8 && ((value[8] & 0x01) == 1);
         }
 
         // Get DPI
@@ -134,8 +216,13 @@ namespace LauncherXWinUI.Classes
             {
                 UninstallAppOnStartUp();
 
-                Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
-                key.SetValue("LauncherX", System.Environment.ProcessPath);
+                // Dispose the key — an undisposed RegistryKey leaked a registry handle every
+                // time the startup setting was applied.
+                using Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
+                if (key != null)
+                {
+                    key.SetValue("LauncherX", System.Environment.ProcessPath);
+                }
             }
             catch { }
         }
@@ -147,7 +234,9 @@ namespace LauncherXWinUI.Classes
         {
             try
             {
-                Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
+                // Dispose the key — an undisposed RegistryKey leaked a registry handle every
+                // time the startup setting was toggled.
+                using Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
 
                 if (key != null && key.GetValue("LauncherX") != null)
                 {
@@ -199,7 +288,7 @@ namespace LauncherXWinUI.Classes
         OverlayIndex = 0x000000040,
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct SHFILEINFO
     {
         public const int NAMESIZE = 80;

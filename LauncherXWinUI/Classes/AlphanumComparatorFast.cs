@@ -12,15 +12,13 @@ namespace LauncherXWinUI.Classes
         public int Compare(object x, object y)
         {
             string s1 = x as string;
-            if (s1 == null)
-            {
-                return 0;
-            }
             string s2 = y as string;
-            if (s2 == null)
-            {
-                return 0;
-            }
+
+            // Honour the comparer contract (the old code returned 0 for any non-string operand,
+            // which breaks sort consistency).
+            if (s1 == null && s2 == null) return 0;
+            if (s1 == null) return -1;
+            if (s2 == null) return 1;
 
             int len1 = s1.Length;
             int len2 = s2.Length;
@@ -81,9 +79,18 @@ namespace LauncherXWinUI.Classes
 
                 if (char.IsDigit(space1[0]) && char.IsDigit(space2[0]))
                 {
-                    int thisNumericChunk = int.Parse(str1);
-                    int thatNumericChunk = int.Parse(str2);
-                    result = thisNumericChunk.CompareTo(thatNumericChunk);
+                    // Compare digit chunks without parsing them: int.Parse used to throw
+                    // OverflowException on long digit runs (e.g. "11111111111.json") and abort
+                    // the whole item load. Longer digit chunk = larger number; equal lengths
+                    // compare lexicographically, matching numeric order.
+                    if (loc1 != loc2)
+                    {
+                        result = loc1.CompareTo(loc2);
+                    }
+                    else
+                    {
+                        result = string.CompareOrdinal(str1, 0, str2, 0, loc1);
+                    }
                 }
                 else
                 {

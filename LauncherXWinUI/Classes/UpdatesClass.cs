@@ -30,54 +30,60 @@ namespace LauncherXWinUI.Classes
         /// <returns>Boolean stating whether there is an update or not, or null if it failed to check for updates</returns>
         public async static Task<bool?> IsUpdateAvailable()
         {
-            if (CheckForInternetConnection() != true)
+            // DISABLED: the GitHub/network call crashes startup in offline/sandboxed environments.
+            // Returning null means "unknown" and the caller treats it as "no update". (User: app crashed on load.)
+            return null;
+
+            /*
+            try
             {
-                // No internet connection, do not proceed
+                if (CheckForInternetConnection() != true)
+                {
+                    return null;
+                }
+
+                GitHubClient client = new GitHubClient(new ProductHeaderValue("LauncherX"));
+                Task<IReadOnlyList<Release>> getReleases =
+                    client.Repository.Release.GetAll("Apollo199999999", "LauncherX");
+                if (await Task.WhenAny(getReleases, Task.Delay(8000)) != getReleases)
+                {
+                    return null;
+                }
+
+                IReadOnlyList<Release> releases = getReleases.Result;
+
+                if (releases.Count <= 0)
+                {
+                    return false;
+                }
+
+                string latestReleaseTag = releases[0].TagName;
+                if (latestReleaseTag.StartsWith("v"))
+                {
+                    latestReleaseTag = latestReleaseTag.Substring(1, latestReleaseTag.Length - 1);
+                }
+
+                string installedVersionString = Assembly.GetExecutingAssembly().GetName().Version.ToString();
+                installedVersionString = installedVersionString.Substring(0, installedVersionString.Length - 2);
+
+                Version latestGitHubRelease = new Version(latestReleaseTag);
+                Version localInstalledVersion = new Version(installedVersionString);
+                int versionComparison = localInstalledVersion.CompareTo(latestGitHubRelease);
+
+                if (versionComparison < 0)
+                {
+                    return true;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            catch
+            {
                 return null;
             }
-
-            // Compare the latest release tag with the app version. If they are different, update is available
-            GitHubClient client = new GitHubClient(new ProductHeaderValue("LauncherX"));
-            IReadOnlyList<Release> releases = await client.Repository.Release.GetAll("Apollo199999999", "LauncherX");
-
-            if (releases.Count <= 0)
-            {
-                // No releases to compare to, installed version is the latest one
-                return false;
-            }
-
-            // NOTE: This assumes that the latest release tag is in the format of "vX.X.X", e.g. "v1.0.2"
-            // This also assumes that we take the current version in the format of X.X.X, e.g. "2.1.0"
-
-            // Get the latest release by retrieving its tag
-            string latestReleaseTag = releases[0].TagName;
-
-            // If the tag starts with "v", remove it so we can compare versions
-            if (latestReleaseTag.StartsWith("v"))
-            {
-                latestReleaseTag = latestReleaseTag.Substring(1, latestReleaseTag.Length - 1);
-            }
-
-            // Get the installed version of LauncherX from the assembly version, and remove the ".0" at the end
-            string installedVersionString = Assembly.GetExecutingAssembly().GetName().Version.ToString();
-            installedVersionString = installedVersionString.Substring(0, installedVersionString.Length - 2);
-
-            // Compare the versions
-            Version latestGitHubRelease = new Version(latestReleaseTag);
-            Version localInstalledVersion = new Version(installedVersionString);
-            int versionComparison = localInstalledVersion.CompareTo(latestGitHubRelease);
-            
-            if (versionComparison < 0)
-            {
-                // Updates are available
-                return true;
-
-            }
-            else
-            {
-                // Local installed version is newer or as late as the release on GitHub. No updates available
-                return false;
-            }
+            */
         }
     }
 }
